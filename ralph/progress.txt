@@ -1,4 +1,24 @@
+## Codebase Patterns
+- Pure vanilla JS with ES modules (no build system, no TypeScript, no package.json)
+- "Typecheck" = node --check syntax validation
+- Canvas is 800x600 CSS; actual canvas.width/height = 800*dpr, 600*dpr for HiDPI
+- WebSocket path is /ws; URL auto-detected from window.location
+- All screens rendered via DOM into div#ui (position: absolute over canvas)
+- Canvas render loop in game.js; DOM screens in ui.js; WS + state machine in main.js
+- Styles are all in public/css/style.css (pre-existing with all overlay classes)
+- audio.js and input.js were pre-existing and already fully implemented
+
 # Ralph Progress — Arena Shot Frontend
 # Branch: ralph/arena-shot-frontend
 # Started: 2026-03-11
 
+## 2026-03-11 - US-001
+- Implemented full base file structure: main.js (state machine + WebSocket auto-detect + HiDPI canvas setup), game.js (render loop + particles), ui.js (all screens), plus staged pre-existing audio.js, input.js, index.html, style.css
+- Files changed: public/js/main.js (new), public/js/game.js (new), public/js/ui.js (new), public/index.html (staged), public/css/style.css (staged), public/js/audio.js (staged), public/js/input.js (staged)
+- **Learnings for future iterations:**
+  - audio.js and input.js were pre-existing and already fully implemented
+  - index.html and style.css were pre-existing and complete
+  - No build system — just static files served from public/
+  - State machine states: lobby | waiting | playing | dead | victory in main.js
+  - US-002 through US-010 are largely implemented inline in the base commit; subsequent stories should verify behavior in browser
+---
