@@ -10,6 +10,19 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-002
+- Created src/room.ts with Player interface, Room class, singleton `room`
+- Room handles join (max 8, validate name/color, sends welcome/player_joined/room_state), leave (sends player_left)
+- Players joining during 'playing' state get alive: false (spectator)
+- server.ts wired 'join' case and ws.on('close') to room.leave()
+- Files changed: src/room.ts (new), src/server.ts
+- **Learnings for future iterations:**
+  - Room singleton is in `src/room.ts` — all game state lives there
+  - `room.snapshot()` strips ws from players for safe JSON serialization
+  - `room.findBySocket(ws)` to look up a player from a ws connection
+  - broadcast() accepts optional `exclude` WebSocket to skip the sender
+---
+
 ## 2026-03-11 - US-001
 - Implemented HTTP server on PORT env var (default 3000) with native `http` module
 - Serves static files from `public/` with MIME type detection
