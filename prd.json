@@ -1,0 +1,137 @@
+{
+  "project": "Arena Shot Dashboard",
+  "branchName": "ralph/metrics-dashboard",
+  "description": "Aplicação web standalone que conecta no WebSocket do servidor Arena Shot e exibe métricas em tempo real com dark theme profissional",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Estrutura HTML base e CSS dark theme",
+      "description": "As a developer, I need the base HTML structure and dark theme CSS so that all subsequent UI stories have a foundation to build on.",
+      "acceptanceCriteria": [
+        "Create dashboard/index.html with grid layout structure: header, 2-column top row (server + room), players table, 2-column bottom row (feed + history)",
+        "Create dashboard/css/style.css with dark theme: #0d1117 background, #161b22 cards, #30363d borders",
+        "Cards have 8px border-radius, 16px padding",
+        "Font is monospace throughout",
+        "Title reads 'Arena Shot — Mission Control'",
+        "Layout is responsive grid, readable on screens >= 1024px",
+        "Create dashboard/js/main.js as empty entry point with DOMContentLoaded listener",
+        "File opens correctly in browser via npx serve dashboard/",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "HTML, CSS and empty main.js created. Verified in browser."
+    },
+    {
+      "id": "US-002",
+      "title": "Conexão WebSocket e status indicator",
+      "description": "As an operator, I want to connect to the game server and see the connection status so I know if the dashboard is receiving data.",
+      "acceptanceCriteria": [
+        "Input field for server URL with default value ws://localhost:3000",
+        "Connect/Disconnect toggle button",
+        "Status indicator: green dot + 'Conectado' when connected, red dot + 'Desconectado' when disconnected",
+        "On connect, sends JSON message: {\"type\": \"metrics_subscribe\"}",
+        "On connection failure, shows error: 'Não foi possível conectar em {url}'",
+        "Auto-reconnect every 3s on disconnect, max 20 attempts, shows 'Reconectando...' status",
+        "On reconnect, re-sends metrics_subscribe automatically",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Implemented in main.js. Browser verified: connect attempt shows Reconectando..., error handled."
+    },
+    {
+      "id": "US-003",
+      "title": "Painel de métricas do servidor",
+      "description": "As an operator, I want to see server health metrics (uptime, tick rate, memory) so I can monitor server performance.",
+      "acceptanceCriteria": [
+        "Server panel card in top-left position",
+        "Displays uptime formatted as Xh Xm Xs",
+        "Displays current tick rate and average tick duration in ms",
+        "Displays peak tick duration in ms",
+        "Displays memory usage in MB",
+        "All values update on each metrics_update message received via WebSocket",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "updateServerPanel() in main.js handles metrics_update messages."
+    },
+    {
+      "id": "US-004",
+      "title": "Painel de estado da sala",
+      "description": "As an operator, I want to see the current room state so I can monitor game activity.",
+      "acceptanceCriteria": [
+        "Room panel card in top-right position",
+        "Room state shown as colored badge: waiting=yellow, countdown=orange, playing=green, victory=blue",
+        "Displays current round number",
+        "Displays player counts: connected / alive / dead",
+        "Displays active bullets count",
+        "Displays total kills (round and all-time)",
+        "Displays total rounds played",
+        "All values update on each metrics_update message",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "updateRoomPanel() in main.js handles badge classes and all metrics."
+    },
+    {
+      "id": "US-005",
+      "title": "Tabela de jogadores com stats",
+      "description": "As an operator, I want to see a detailed player stats table so I can track individual performance.",
+      "acceptanceCriteria": [
+        "Table with columns: Cor | Nome | Status | Kills (round) | Kills (total) | Rounds Won | Latência",
+        "Player color shown as colored circle/square in Cor column",
+        "Status displayed as: 'Vivo' (green), 'Morto' (red), 'Lobby' (gray)",
+        "Table sorted by total kills descending",
+        "Row of alive player with most kills is highlighted",
+        "Alternating row colors with subtle hover effect",
+        "Updates on each metrics_update message",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "updatePlayersTable() sorts by killsTotal, highlights top alive player."
+    },
+    {
+      "id": "US-006",
+      "title": "Feed de eventos em tempo real",
+      "description": "As an operator, I want to see a live event feed so I can follow game events as they happen.",
+      "acceptanceCriteria": [
+        "Scrollable event list showing last 50 events",
+        "Each event formatted as [HH:MM:SS] Event text",
+        "Events color-coded with icons: green circle for join, red circle for leave, skull for kill, flag for round start, trophy for round win",
+        "Kill events show: 'Player1 eliminou Player2'",
+        "Round win events show: 'Player1 venceu o round N (Xs)'",
+        "Auto-scrolls to most recent event",
+        "Events received via metrics_event WebSocket messages",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "addEvent() in main.js handles metrics_event messages with icons and auto-scroll."
+    },
+    {
+      "id": "US-007",
+      "title": "Histórico de rounds",
+      "description": "As an operator, I want to see the round history so I can review past game results.",
+      "acceptanceCriteria": [
+        "Table showing last 20 rounds",
+        "Columns: Round | Vencedor | Jogadores | Duração",
+        "Current round row is highlighted",
+        "Updates when metrics_event with round_end data is received",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "addRoundHistory() in main.js handles round_end events, max 20 entries."
+    }
+  ]
+}

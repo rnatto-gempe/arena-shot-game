@@ -1,0 +1,30 @@
+## Codebase Patterns
+- Dashboard files live in `dashboard/` — HTML, `css/style.css`, `js/main.js`
+- Pure vanilla HTML/CSS/JS, no build step, served with `npx serve dashboard/`
+- Dark theme CSS variables defined in `:root` in style.css (--bg, --card-bg, --border, etc.)
+- Grid layout uses `.dashboard-grid` (2-col) with `.card-full` for full-width rows
+
+---
+
+## 2026-03-11 - US-001
+- What was implemented: Created `dashboard/js/main.js` (empty DOMContentLoaded entry point). HTML (`dashboard/index.html`) and CSS (`dashboard/css/style.css`) already existed with correct dark theme, grid layout, and all required sections.
+- Files changed: dashboard/index.html, dashboard/css/style.css, dashboard/js/main.js
+- **Learnings for future iterations:**
+  - The HTML and CSS were already scaffolded on the `feat/dashboard` branch before branch switch — no need to rewrite them.
+  - Browser verified at http://localhost:8765 via `npx serve dashboard/`. Only 404 is favicon.ico (harmless).
+  - All CSS custom properties (colors, spacing) are in `:root` — extend there for new values.
+  - `.card-full` spans full grid width via `grid-column: 1 / -1`.
+---
+
+## 2026-03-11 - US-002 through US-007
+- What was implemented: Full main.js with WebSocket connection manager, server panel, room panel, players table, event feed, and round history — all stories implemented together since logic is tightly coupled.
+- Files changed: dashboard/js/main.js
+- **Learnings for future iterations:**
+  - All dashboard logic lives in a single DOMContentLoaded closure in main.js — no module system.
+  - WebSocket messages: `metrics_update` carries `{ server, room, players }`, `metrics_event` carries event-specific fields.
+  - Player status values: `alive`, `dead`, `lobby` (lowercase strings from server).
+  - Room state values: `waiting`, `countdown`, `playing`, `victory` — used directly as CSS class names on the badge.
+  - Event types: `join`, `leave`, `kill`, `round_start`, `round_win`, `round_end`.
+  - `round_end` events also trigger addRoundHistory(); the "current round" highlight is on the most recent entry (index 0).
+  - escHtml() used for all user-provided strings to prevent XSS.
+---
