@@ -3,6 +3,8 @@ import { room } from './room';
 const TICK_MS = 50; // 20 ticks/s
 const PLAYER_SPEED = 200; // px/s
 const PLAYER_RADIUS = 15;
+const BULLET_RADIUS = 3;
+const COLLISION_THRESHOLD = PLAYER_RADIUS + BULLET_RADIUS; // 18px
 const BULLET_SPEED = 600; // px/s
 const BULLET_COOLDOWN_MS = 500;
 const ARENA_W = 800;
@@ -126,6 +128,47 @@ function tick(): void {
     b.y += b.vy * dt;
     if (b.x < 0 || b.x > ARENA_W || b.y < 0 || b.y > ARENA_H) {
       bullets.splice(i, 1);
+    }
+  }
+
+  // Collision detection: bullets vs players
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    for (const player of room.players) {
+      if (!player.alive) continue;
+      if (player.id === b.ownerId) continue;
+      const dist = Math.hypot(player.x - b.x, player.y - b.y);
+      if (dist < COLLISION_THRESHOLD) {
+        // Kill player
+        player.alive = false;
+        bullets.splice(i, 1);
+
+        // Find killer
+        const killer = room.players.find(p => p.id === b.ownerId);
+        if (killer) {
+          killer.kills++;
+          killer.killsAllTime++;
+        }
+
+        room.broadcast('player_died', {
+          playerId: player.id,
+          killerId: b.ownerId,
+          killerName: killer?.name ?? '',
+          x: player.x,
+          y: player.y,
+        });
+
+        // Notify metrics subscribers about the kill event
+        room.emitMetricsEvent('player_died', {
+          playerId: player.id,
+          victimName: player.name,
+          killerId: b.ownerId,
+          killerName: killer?.name ?? '',
+          timestamp: Date.now(),
+        });
+
+        break; // bullet consumed
+      }
     }
   }
 

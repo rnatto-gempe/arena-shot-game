@@ -230,6 +230,12 @@ class Room {
   findBySocket(ws: WebSocket): Player | undefined {
     return this.players.find(p => p.ws === ws);
   }
+
+  // Stub expanded in US-011 (metrics events)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  emitMetricsEvent(_event: string, _data: unknown): void {
+    // no-op until US-011
+  }
 }
 
 export const room = new Room();
