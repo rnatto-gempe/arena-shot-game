@@ -1,6 +1,6 @@
 import * as crypto from 'crypto';
 import { WebSocket } from 'ws';
-import { startGameLoop, clearPlayerInput } from './gameLoop';
+import { startGameLoop, stopGameLoop, clearPlayerInput } from './gameLoop';
 
 export type RoomState = 'waiting' | 'countdown' | 'playing' | 'victory';
 
@@ -28,6 +28,15 @@ export interface RoomSnapshot {
 const MAX_PLAYERS = 8;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const COUNTDOWN_SECONDS = 5;
+const VICTORY_DELAY_MS = 5000;
+const MAX_ROUND_HISTORY = 20;
+
+export interface RoundResult {
+  round: number;
+  winnerId: string | null;
+  winnerName: string | null;
+  duration: number; // ms
+}
 
 // Arena dimensions
 const ARENA_W = 800;
@@ -72,9 +81,12 @@ class Room {
   state: RoomState = 'waiting';
   round = 0;
   players: Player[] = [];
+  roundHistory: RoundResult[] = [];
 
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private countdownValue = 0;
+  private victoryTimer: ReturnType<typeof setTimeout> | null = null;
+  private roundStartTime = 0;
 
   send(ws: WebSocket, type: string, payload: unknown): void {
     if (ws.readyState === WebSocket.OPEN) {
@@ -153,7 +165,68 @@ class Room {
       players: this.players.map(p => ({ id: p.id, name: p.name, color: p.color, x: p.x, y: p.y })),
     });
 
+    this.roundStartTime = Date.now();
     startGameLoop();
+  }
+
+  endRound(winnerId: string | null): void {
+    if (this.state !== 'playing') return;
+    this.state = 'victory';
+    stopGameLoop();
+
+    const winner = winnerId ? this.players.find(p => p.id === winnerId) : null;
+    if (winner) winner.roundsWon++;
+
+    const duration = Date.now() - this.roundStartTime;
+    const result: RoundResult = {
+      round: this.round,
+      winnerId,
+      winnerName: winner?.name ?? null,
+      duration,
+    };
+
+    if (this.roundHistory.length >= MAX_ROUND_HISTORY) {
+      this.roundHistory.shift();
+    }
+    this.roundHistory.push(result);
+
+    const scores = this.players.map(p => ({
+      id: p.id,
+      name: p.name,
+      kills: p.kills,
+      killsAllTime: p.killsAllTime,
+      roundsWon: p.roundsWon,
+    }));
+
+    this.broadcast('round_end', {
+      winnerId,
+      winnerName: winner?.name ?? null,
+      round: this.round,
+      duration,
+      scores,
+    });
+
+    this.emitMetricsEvent('round_end', {
+      winnerName: winner?.name ?? null,
+      round: this.round,
+      duration,
+      timestamp: Date.now(),
+    });
+
+    this.victoryTimer = setTimeout(() => {
+      this.victoryTimer = null;
+      if (this.players.length === 0) return;
+
+      // Reset players for next round
+      for (const p of this.players) {
+        p.alive = true;
+        p.kills = 0;
+        p.ready = false;
+      }
+
+      this.state = 'waiting';
+      this.broadcastRoomState();
+    }, VICTORY_DELAY_MS);
   }
 
   private checkCountdownConditions(): void {

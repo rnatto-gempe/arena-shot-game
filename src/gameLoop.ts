@@ -172,6 +172,15 @@ function tick(): void {
     }
   }
 
+  // Round-end check
+  const alivePlayers = room.players.filter(p => p.alive);
+  if (alivePlayers.length <= 1) {
+    const winnerId = alivePlayers.length === 1 ? alivePlayers[0].id : null;
+    room.endRound(winnerId);
+    // game_update is skipped — state is now 'victory'
+    return;
+  }
+
   // Send game_update to all players
   room.broadcast('game_update', {
     tick: tickCounter,
