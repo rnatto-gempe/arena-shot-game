@@ -88,7 +88,7 @@ function onMouseMove(e) {
 function onMouseDown(e) {
   if (e.button !== 0) return;
   if (!isPlaying()) return;
-  if (sendFn) sendFn('shoot', {});
+  if (sendFn) sendFn('shoot', { angle: mouseAngle });
 }
 
 function sendInputIfNeeded() {
@@ -100,5 +100,5 @@ function sendInputIfNeeded() {
   const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   const dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
 
-  sendFn('input', { dx, dy, angle: mouseAngle });
+  sendFn('input', { up: keys.up, down: keys.down, left: keys.left, right: keys.right });
 }
