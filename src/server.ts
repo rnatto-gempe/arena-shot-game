@@ -1,6 +1,4 @@
 import * as http from 'http';
-import * as fs from 'fs';
-import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room, setMetricsEventEmitter } from './room';
 import { setPlayerInput, InputState, shoot } from './gameLoop';
@@ -9,43 +7,32 @@ import { buildMetricsSnapshot, addMetricsSubscriber, removeMetricsSubscriber, is
 setMetricsEventEmitter(sendMetricsEvent);
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
-const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
-const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'application/javascript',
-  '.css': 'text/css',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
-  '.json': 'application/json',
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
 };
 
 const server = http.createServer((req, res) => {
+  // CORS preflight
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS_HEADERS);
+    res.end();
+    return;
+  }
+
   // REST API routes
   if (req.method === 'GET' && req.url === '/api/metrics') {
     const snapshot = buildMetricsSnapshot();
     const body = JSON.stringify(snapshot);
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+    res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) });
     res.end(body);
     return;
   }
 
-  // Static file serving
-  const urlPath = req.url === '/' ? '/index.html' : (req.url ?? '/index.html');
-  const filePath = path.join(PUBLIC_DIR, urlPath);
-  const ext = path.extname(filePath);
-  const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
-
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      res.end('Not Found');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': contentType });
-    res.end(data);
-  });
+  res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'text/plain' });
+  res.end('Not Found — this is the API/WS server. Frontend runs on port 3001.');
 });
 
 const wss = new WebSocketServer({ server });
