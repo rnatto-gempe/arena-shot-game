@@ -10,6 +10,18 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-004
+- Implemented generateSpawns(count): random positions with MIN_SPAWN_DIST=100, MARGIN=50, MAX_ATTEMPTS=50
+- Falls back to GRID_SPAWNS (8 pre-calculated positions) if random fails
+- startRound() now assigns spawns, resets alive/kills, increments round, sends 'round_start'
+- Also promoted send/broadcast/broadcastRoomState to non-private (needed by future game-loop story)
+- Files changed: src/room.ts
+- **Learnings for future iterations:**
+  - Arena constants: ARENA_W=800, ARENA_H=600, player radius=15, bullet radius=3
+  - generateSpawns() is a pure function — easy to unit test
+  - startRound() resets p.kills to 0 (per-round); p.killsAllTime accumulates across rounds
+---
+
 ## 2026-03-11 - US-003
 - Added countdown logic to Room: startCountdown(), cancelCountdown(), checkCountdownConditions()
 - markReady(ws) sets player.ready, broadcasts room_state, then checks if all ready & >= 2 players
