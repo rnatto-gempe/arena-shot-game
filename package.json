@@ -1,18 +1,14 @@
 {
-  "name": "game-wss-backend",
+  "name": "arena-shot",
   "version": "1.0.0",
-  "main": "index.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/server.js",
-    "dev": "tsc && node dist/server.js",
-    "typecheck": "tsc --noEmit",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start:backend": "tsc && node dist/server.js",
+    "start:frontend": "node server.js",
+    "start": "npm run start:backend & npm run start:frontend & wait",
+    "dev": "tsc && (node dist/server.js & node server.js & wait)",
+    "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
   "dependencies": {
     "ws": "^8.19.0"
   },

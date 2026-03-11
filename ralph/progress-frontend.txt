@@ -1,0 +1,76 @@
+## Codebase Patterns
+- Pure vanilla JS with ES modules (no build system, no TypeScript, no package.json)
+- "Typecheck" = node --check syntax validation
+- Canvas is 800x600 CSS; actual canvas.width/height = 800*dpr, 600*dpr for HiDPI
+- WebSocket path is /ws; URL auto-detected from window.location
+- All screens rendered via DOM into div#ui (position: absolute over canvas)
+- Canvas render loop in game.js; DOM screens in ui.js; WS + state machine in main.js
+- Styles are all in public/css/style.css (pre-existing with all overlay classes)
+- audio.js and input.js were pre-existing and already fully implemented
+
+# Ralph Progress — Arena Shot Frontend
+# Branch: ralph/arena-shot-frontend
+# Started: 2026-03-11
+
+## 2026-03-11 - US-001
+- Implemented full base file structure: main.js (state machine + WebSocket auto-detect + HiDPI canvas setup), game.js (render loop + particles), ui.js (all screens), plus staged pre-existing audio.js, input.js, index.html, style.css
+- Files changed: public/js/main.js (new), public/js/game.js (new), public/js/ui.js (new), public/index.html (staged), public/css/style.css (staged), public/js/audio.js (staged), public/js/input.js (staged)
+- **Learnings for future iterations:**
+  - audio.js and input.js were pre-existing and already fully implemented
+  - index.html and style.css were pre-existing and complete
+  - No build system — just static files served from public/
+  - State machine states: lobby | waiting | playing | dead | victory in main.js
+  - US-002 through US-010 are largely implemented inline in the base commit; subsequent stories should verify behavior in browser
+---
+
+## 2026-03-11 - US-002
+- WebSocket reconnection logic already fully implemented in main.js from US-001
+- Files changed: none (already covered by main.js)
+- Verified: ws/wss auto-detect, 2s retry × 10, conn indicator, sessionStorage save/restore, unknown message types ignored
+- **Learnings for future iterations:**
+  - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
+---
+
+## 2026-03-11 - US-010
+- audio.js pre-existing and fully implemented: shoot (square 800→200Hz 50ms), death (white noise 200ms), victory (C5/E5/G5 ascending 300ms), countdown (440Hz 100ms)
+- Starts muted (muted=true), unlocked on first user interaction, mute toggle button bottom-right
+- Files changed: none (already in audio.js)
+---
+
+## 2026-03-11 - US-009
+- Death particles already in game.js: 8-12 particles at player position, player color, 300ms animation, player hidden after setTimeout 300ms
+- Files changed: none (already in game.js/main.js)
+---
+
+## 2026-03-11 - US-008
+- Victory overlay verified in browser: VITÓRIA! in gold, score table sorted by kills (first row gold), countdown text, canvas behind
+- Files changed: none (already in ui.js/main.js)
+---
+
+## 2026-03-11 - US-007
+- Death overlay verified in browser: VOCÊ MORREU in red, killer name, Assistindo..., canvas/HUD visible behind semi-transparent overlay
+- Files changed: none (already in ui.js/main.js)
+---
+
+## 2026-03-11 - US-006
+- input.js already fully implemented; wired playShoot() call in main.js send() function when type='shoot'
+- Files changed: public/js/main.js (playShoot call)
+---
+
+## 2026-03-11 - US-005
+- Added proper tick-based linear interpolation to game.js: tracks lastTickTime/tickInterval (EWMA), computeAlpha() returns elapsed/tickInterval clamped to 1
+- Fixed name position: drawn 6px above circle top (y - 15 - 6)
+- Files changed: public/js/game.js
+---
+
+## 2026-03-11 - US-004
+- Waiting room already in ui.js; fixed bug: handleRoomState wasn't calling hideCountdown() when room_state=waiting arrived during countdown
+- Fix: added hideCountdown() call in handleRoomState when payload.state === 'waiting'
+- Files changed: public/js/main.js (hideCountdown call added)
+---
+
+## 2026-03-11 - US-003
+- Lobby screen already implemented in ui.js showLobby(); verified in browser via playwright
+- Browser screenshot confirms: ARENA SHOT title, 8 color buttons, name input, ENTRAR disabled, red conn indicator, [SOM OFF] button, reconnect overlay
+- Files changed: none (already covered by ui.js from US-001)
+---

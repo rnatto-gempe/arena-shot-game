@@ -1,0 +1,157 @@
+# Ralph Progress — Arena Shot Backend
+# Branch: ralph/backend-arena-shot
+# Started: 2026-03-11
+
+## 2026-03-11 - US-011
+- Replaced `emitMetricsEvent` no-op stub in Room with real implementation via injected callback
+- Added `setMetricsEventEmitter(fn)` export in room.ts to avoid circular import (metrics.ts already imports room.ts)
+- Wired `setMetricsEventEmitter(sendMetricsEvent)` in server.ts at module init
+- Added emitMetricsEvent calls: player_joined (join()), player_left (leave()), round_start (startRound())
+- round_end (endRound()) and player_died (gameLoop.ts) were already calling emitMetricsEvent
+- All events include timestamp field
+- player_died event includes killerName + victimName (set in US-007)
+- round_end event includes winnerName, round number, duration (set in US-008)
+- Files changed: src/room.ts, src/server.ts
+- **Learnings for future iterations:**
+  - Callback injection pattern (setMetricsEventEmitter) avoids circular import when room needs to call metrics
+  - All 5 required events now emitted: player_joined, player_left, player_died, round_start, round_end
+---
+
+## Codebase Patterns
+- TypeScript with strict mode, target ES2020, commonjs, outDir=dist, rootDir=src
+- `npm run typecheck` runs `tsc --noEmit` — must pass before commit
+- HTTP server uses native `http` module (no Express); static files served from `public/`
+- WebSocket via `ws` package attached to same http.Server instance
+- All WS messages use `{ type, payload }` JSON format with try/catch parsing
+- Entry point: `src/server.ts` → compiles to `dist/server.js`
+
+## 2026-03-11 - US-010
+- Added subscriber Set<WebSocket> to metrics.ts (max 5); addMetricsSubscriber/removeMetricsSubscriber/isMetricsSubscriber exported
+- 1s setInterval sends 'metrics_update' with buildMetricsSnapshot() to all subscribers
+- Timer auto-starts on first subscriber, stops when set empties
+- server.ts: 'metrics_subscribe' handler; ws.on('close') checks isMetricsSubscriber to skip room.leave()
+- Subscribers never join room — completely separate from player list
+- Files changed: src/metrics.ts, src/server.ts
+- **Learnings for future iterations:**
+  - sendMetricsEvent() in metrics.ts is ready for US-011 — just call it from room/gameLoop hooks
+  - isMetricsSubscriber() check in close handler is critical to prevent treating subscribers as players
+---
+
+## 2026-03-11 - US-009
+- Created src/metrics.ts: buildMetricsSnapshot() returns server uptime, tickRate, currentTick, avg/peak tick duration, memory, room state, player stats, roundHistory
+- recordTickDuration() accumulates last 100 tick durations; called from gameLoop tick
+- GET /api/metrics handler added to server.ts HTTP router (before static file fallback)
+- Files changed: src/metrics.ts (new), src/server.ts, src/gameLoop.ts
+- **Learnings for future iterations:**
+  - buildMetricsSnapshot() is a pure read — no side effects, safe to call anytime
+  - US-010 WS subscription sends same buildMetricsSnapshot() payload every 1s
+  - recordTickDuration recorded before round-end check so it captures full tick cost
+---
+
+## 2026-03-11 - US-008
+- Added endRound(winnerId) to Room: stops game loop, sets 'victory' state, increments roundsWon
+- Broadcasts 'round_end' with winnerId, winnerName, round, duration, scores array
+- Stores result in roundHistory (capped at 20); calls emitMetricsEvent('round_end', ...)
+- After 5s victory timer: resets players (alive, kills, ready), sets 'waiting', broadcasts room_state
+- Victory timer checks players.length === 0 before resetting (skips if room empty)
+- gameLoop tick: counts alive players after collision; if <= 1, calls room.endRound() and returns early
+- Files changed: src/room.ts, src/gameLoop.ts
+- **Learnings for future iterations:**
+  - RoundResult interface exported from room.ts — use in metrics endpoint (US-009)
+  - roundHistory array is on room object — accessible as room.roundHistory
+  - victoryTimer is a setTimeout (not interval); set to null after firing
+  - stopGameLoop() imported from gameLoop — circular import avoided because gameLoop also imports room
+---
+
+## 2026-03-11 - US-007
+- Added collision detection in tick(): euclidean distance < 18px (PLAYER_RADIUS 15 + BULLET_RADIUS 3)
+- Skips owner's own bullets; on hit: player.alive=false, bullet removed, killer.kills++ / killsAllTime++
+- Broadcasts 'player_died' with playerId, killerId, killerName, x, y
+- Added emitMetricsEvent() stub to Room class (no-op until US-011)
+- Files changed: src/gameLoop.ts, src/room.ts
+- **Learnings for future iterations:**
+  - Collision loop uses reverse iteration on bullets (splice-safe); breaks inner loop after bullet consumed
+  - emitMetricsEvent() is already called from collision code — US-011 just needs to implement the body
+  - killsAllTime increments here (not reset per round); kills is per-round (reset in startRound)
+---
+
+## 2026-03-11 - US-006
+- Added Bullet interface and `bullets` array (exported) to gameLoop.ts
+- shoot(playerId, angle): checks playing state, player alive, 500ms cooldown, creates bullet
+- Bullet moves at 600px/s via vx/vy components; removed when out of arena bounds
+- game_update now includes bullets array with id/ownerId/x/y
+- 'shoot' handler added to server.ts; ignores dead players and non-playing state
+- startGameLoop() clears bullets on start; stopGameLoop() clears on stop
+- Files changed: src/gameLoop.ts, src/server.ts
+- **Learnings for future iterations:**
+  - `bullets` array is module-level in gameLoop.ts — collision detection (US-007) imports it directly
+  - Bullet removal uses reverse iteration (splice safe)
+  - lastShotAt map cleared on player leave via clearPlayerInput()
+---
+
+## 2026-03-11 - US-005
+- Created src/gameLoop.ts: 20 ticks/s setInterval, processes movement, sends 'game_update'
+- InputState stored in Map<playerId, InputState>; only last input used per tick
+- Player speed 200px/s, clamped to arena (0-800 x, 0-600 y) with radius 15
+- Diagonal movement normalized via 1/√2 factor
+- startGameLoop() called from room.startRound(); stopGameLoop() called when state !== 'playing'
+- clearPlayerInput() called on player leave
+- 'input' message handler added to server.ts; silently ignores during non-playing states
+- Files changed: src/gameLoop.ts (new), src/room.ts, src/server.ts
+- **Learnings for future iterations:**
+  - playerInputs Map is exported from gameLoop.ts — bullets (US-006) can read player position directly from room.players
+  - game_update includes `bullets: []` placeholder — populate in US-006
+  - stopGameLoop() is idempotent (checks for null timer)
+---
+
+## 2026-03-11 - US-004
+- Implemented generateSpawns(count): random positions with MIN_SPAWN_DIST=100, MARGIN=50, MAX_ATTEMPTS=50
+- Falls back to GRID_SPAWNS (8 pre-calculated positions) if random fails
+- startRound() now assigns spawns, resets alive/kills, increments round, sends 'round_start'
+- Also promoted send/broadcast/broadcastRoomState to non-private (needed by future game-loop story)
+- Files changed: src/room.ts
+- **Learnings for future iterations:**
+  - Arena constants: ARENA_W=800, ARENA_H=600, player radius=15, bullet radius=3
+  - generateSpawns() is a pure function — easy to unit test
+  - startRound() resets p.kills to 0 (per-round); p.killsAllTime accumulates across rounds
+---
+
+## 2026-03-11 - US-003
+- Added countdown logic to Room: startCountdown(), cancelCountdown(), checkCountdownConditions()
+- markReady(ws) sets player.ready, broadcasts room_state, then checks if all ready & >= 2 players
+- Countdown sends 'countdown' every second (5..1), then calls startRound() stub
+- join() during countdown cancels countdown, returns to 'waiting'
+- leave() during countdown cancels if < 2 players remain
+- Files changed: src/room.ts, src/server.ts ('ready' case added)
+- **Learnings for future iterations:**
+  - startRound() is a protected method stub in Room — override or expand for US-004 spawn logic
+  - countdownTimer uses setInterval; always call cancelCountdown() before state transitions
+  - broadcastRoomState() is a convenience helper used in many handlers
+---
+
+## 2026-03-11 - US-002
+- Created src/room.ts with Player interface, Room class, singleton `room`
+- Room handles join (max 8, validate name/color, sends welcome/player_joined/room_state), leave (sends player_left)
+- Players joining during 'playing' state get alive: false (spectator)
+- server.ts wired 'join' case and ws.on('close') to room.leave()
+- Files changed: src/room.ts (new), src/server.ts
+- **Learnings for future iterations:**
+  - Room singleton is in `src/room.ts` — all game state lives there
+  - `room.snapshot()` strips ws from players for safe JSON serialization
+  - `room.findBySocket(ws)` to look up a player from a ws connection
+  - broadcast() accepts optional `exclude` WebSocket to skip the sender
+---
+
+## 2026-03-11 - US-001
+- Implemented HTTP server on PORT env var (default 3000) with native `http` module
+- Serves static files from `public/` with MIME type detection
+- GET / returns public/index.html
+- WebSocket server via `ws` attached to same HTTP server
+- Message handling skeleton with try/catch JSON parsing
+- Files created: src/server.ts, public/index.html, package.json, tsconfig.json
+- **Learnings for future iterations:**
+  - handleMessage() in server.ts is the central dispatch — extend it in future stories
+  - Export `server` and `wss` for reuse in other modules
+  - `void ws; void message;` used to suppress unused-var warnings in skeleton handlers
+---
+

@@ -1,0 +1,183 @@
+{
+  "project": "Arena Shot Frontend",
+  "branchName": "ralph/arena-shot-frontend",
+  "description": "Arena Shot Frontend — Cliente web HTML5 Canvas + JavaScript vanilla com WebSocket, lobby, arena, telas de estado e efeitos sonoros",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Estrutura base de arquivos e HTML",
+      "description": "Como desenvolvedor, preciso da estrutura de arquivos estáticos base (index.html, css/style.css, js/main.js esqueleto) para servir o cliente pelo backend.",
+      "acceptanceCriteria": [
+        "Criar public/index.html com canvas id='gameCanvas' (800x600 CSS, HiDPI via devicePixelRatio), div#ui para telas, e script type='module' apontando para js/main.js",
+        "Criar public/css/style.css com fundo #1a1a1a, tipografia monospace, reset básico e estilos base dos overlays",
+        "Criar public/js/main.js com state machine (states: lobby, waiting, playing, dead, victory) e conexão WebSocket com URL auto-detect (ws:// ou wss:// baseado em window.location)",
+        "Criar public/js/game.js, public/js/input.js, public/js/ui.js, public/js/audio.js como módulos ES vazios (export de funções init)",
+        "Canvas usa devicePixelRatio para renderizar nítido em HiDPI/Retina",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Conexão WebSocket e reconexão automática",
+      "description": "Como jogador, quero que a conexão WebSocket seja gerenciada automaticamente, com reconexão em caso de queda.",
+      "acceptanceCriteria": [
+        "URL do WS detectada de window.location.host (ws:// ou wss:// se HTTPS)",
+        "Reconexão a cada 2s, máximo 10 tentativas",
+        "Após 10 tentativas: exibe 'Não foi possível reconectar. Recarregue a página.'",
+        "Indicador visual no canto superior direito: bolinha verde (conectado) ou vermelha (desconectado)",
+        "Mensagens recebidas no formato { type, payload } — tipos desconhecidos são ignorados silenciosamente",
+        "Nome e cor salvos em sessionStorage para uso na reconexão",
+        "Ao reconectar: re-envia join automaticamente (com nome/cor do sessionStorage)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Tela de Lobby (US-F001)",
+      "description": "Como jogador, quero digitar meu nome, escolher uma cor e entrar na sala para começar a jogar.",
+      "acceptanceCriteria": [
+        "Input de nome com max 12 chars e placeholder 'Seu nome'",
+        "8 botões de cor clicáveis (círculos): #FF4444, #4444FF, #44FF44, #FFFF44, #AA44FF, #FF8844, #44FFFF, #FF44AA — borda branca na selecionada",
+        "Botão ENTRAR desabilitado se nome vazio",
+        "Mostra 'X jogadores online' atualizado via room_state",
+        "Ao clicar ENTRAR: envia join { name, color }, aguarda welcome, transiciona para sala de espera",
+        "Se receber error: exibe mensagem em vermelho",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Tela de Sala de Espera (US-F002)",
+      "description": "Como jogador, quero ver quem está na sala e marcar que estou pronto para iniciar o round.",
+      "acceptanceCriteria": [
+        "Lista de jogadores com círculo da cor + nome",
+        "Botão PRONTO que envia ready",
+        "Jogadores prontos mostram checkmark verde ao lado do nome",
+        "Mostra '{X}/{total} prontos'",
+        "Ao receber countdown: exibe número grande no centro (5, 4, 3, 2, 1)",
+        "Se room_state com state=waiting chegar durante countdown, cancela countdown imediatamente",
+        "Ao receber round_start: transiciona para arena",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Arena — Render loop e renderização (US-F003)",
+      "description": "Como jogador, quero ver a arena com todos os jogadores e projéteis renderizados suavemente a 60fps.",
+      "acceptanceCriteria": [
+        "Canvas 800x600 (CSS), fundo #1a1a1a, render loop via requestAnimationFrame",
+        "Jogadores: círculos raio 15px, cor sólida, borda branca 2px",
+        "Nome monospace branco centralizado 20px acima do jogador",
+        "Bullets: linhas de 12px na cor do dono com trail suave",
+        "HUD: 'Vivos: X/Y' no canto superior esquerdo (branco, monospace)",
+        "Interpolação linear entre posições do tick anterior e atual (baseado no campo tick do game_update)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Arena — Captura de input (US-F004)",
+      "description": "Como jogador, quero me movimentar com WASD/setas, mirar com o mouse e atirar com clique.",
+      "acceptanceCriteria": [
+        "WASD e teclas de seta movem o jogador",
+        "Inputs enviados a no máximo 20/s (throttled), não a cada frame",
+        "Mouse move calcula ângulo do centro do jogador ao cursor e envia com input",
+        "Clique esquerdo envia shoot",
+        "Context menu desabilitado no canvas (preventDefault no contextmenu)",
+        "Se estado for dead, inputs de jogo são ignorados",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Tela de Morte — overlay (US-F005)",
+      "description": "Como jogador, ao morrer quero ver quem me eliminou e continuar assistindo a partida.",
+      "acceptanceCriteria": [
+        "Ao receber player_died com meu id: exibe overlay semi-transparente (#000 opacity 0.7)",
+        "'VOCÊ MORREU' em vermelho grande",
+        "'Eliminado por {killerName}' abaixo",
+        "'Assistindo...' — arena continua renderizando por baixo do overlay",
+        "Estado muda para dead, inputs de movimento/tiro são bloqueados",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Tela de Vitória — overlay (US-F006)",
+      "description": "Como jogador, ao final do round quero ver quem venceu e o placar.",
+      "acceptanceCriteria": [
+        "Ao receber round_end: overlay com fundo escuro",
+        "Se eu venci: 'VITÓRIA!' em dourado grande",
+        "Se outro venceu: '{winnerName} VENCEU!' em branco",
+        "Tabela de scores (nome, kills) ordenada por kills",
+        "Countdown 'Próximo round em X...' (5s)",
+        "Ao receber novo room_state com state=waiting: volta para sala de espera",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Animação de morte — partículas (US-F009)",
+      "description": "Como jogador, quero ver uma animação de partículas quando alguém morre.",
+      "acceptanceCriteria": [
+        "Ao receber player_died: cria 8-12 partículas na posição x,y do payload",
+        "Partículas na cor do jogador morto, expandem e somem em 300ms",
+        "Jogador morto desaparece do canvas após animação",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 9,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Efeitos sonoros via Web Audio API (US-F008)",
+      "description": "Como jogador, quero ouvir feedback sonoro de tiros, mortes e vitórias.",
+      "acceptanceCriteria": [
+        "AudioContext criado/resumido apenas após primeira interação do usuário (click/keydown) — respeita autoplay policy",
+        "Som de tiro: onda senoidal/square 50ms, freq 800→200Hz sweep",
+        "Som de morte: ruído branco + queda de freq, 200ms",
+        "Som de vitória: sequência de 3 notas ascendentes, 300ms total",
+        "Som de countdown: beep 100ms a 440Hz a cada segundo",
+        "Todos gerados via Web Audio API, sem arquivos externos",
+        "Botão mute/unmute no canto (inicia mutado, unmute no primeiro clique do usuário)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 10,
+      "passes": true,
+      "notes": ""
+    }
+  ]
+}
