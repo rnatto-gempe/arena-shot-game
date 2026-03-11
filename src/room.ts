@@ -38,6 +38,14 @@ export interface RoundResult {
   duration: number; // ms
 }
 
+// Metrics event emitter — injected from server.ts to avoid circular import with metrics.ts
+type MetricsEventFn = (event: string, data: unknown) => void;
+let metricsEventEmitter: MetricsEventFn = () => {};
+
+export function setMetricsEventEmitter(fn: MetricsEventFn): void {
+  metricsEventEmitter = fn;
+}
+
 // Arena dimensions
 const ARENA_W = 800;
 const ARENA_H = 600;
@@ -166,6 +174,11 @@ class Room {
     });
 
     this.roundStartTime = Date.now();
+    this.emitMetricsEvent('round_start', {
+      round: this.round,
+      playerCount: this.players.length,
+      timestamp: this.roundStartTime,
+    });
     startGameLoop();
   }
 
@@ -275,6 +288,12 @@ class Room {
     this.send(ws, 'welcome', { id: player.id });
     this.broadcast('player_joined', { id: player.id, name: player.name, color: player.color }, ws);
     this.broadcastRoomState();
+
+    this.emitMetricsEvent('player_joined', {
+      playerId: player.id,
+      playerName: player.name,
+      timestamp: Date.now(),
+    });
   }
 
   leave(ws: WebSocket): void {
@@ -283,6 +302,11 @@ class Room {
     const [player] = this.players.splice(idx, 1);
     clearPlayerInput(player.id);
     this.broadcast('player_left', { id: player.id, name: player.name });
+    this.emitMetricsEvent('player_left', {
+      playerId: player.id,
+      playerName: player.name,
+      timestamp: Date.now(),
+    });
 
     // Cancel countdown if not enough players remain
     if (this.state === 'countdown' && this.players.length < 2) {
@@ -304,10 +328,8 @@ class Room {
     return this.players.find(p => p.ws === ws);
   }
 
-  // Stub expanded in US-011 (metrics events)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  emitMetricsEvent(_event: string, _data: unknown): void {
-    // no-op until US-011
+  emitMetricsEvent(event: string, data: unknown): void {
+    metricsEventEmitter(event, data);
   }
 }
 

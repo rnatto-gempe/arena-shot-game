@@ -2,9 +2,11 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { room } from './room';
+import { room, setMetricsEventEmitter } from './room';
 import { setPlayerInput, InputState, shoot } from './gameLoop';
-import { buildMetricsSnapshot, addMetricsSubscriber, removeMetricsSubscriber, isMetricsSubscriber } from './metrics';
+import { buildMetricsSnapshot, addMetricsSubscriber, removeMetricsSubscriber, isMetricsSubscriber, sendMetricsEvent } from './metrics';
+
+setMetricsEventEmitter(sendMetricsEvent);
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
