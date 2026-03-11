@@ -56,6 +56,9 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
     case 'join':
       room.join(ws, message.payload ?? {});
       break;
+    case 'ready':
+      room.markReady(ws);
+      break;
     default:
       break;
   }

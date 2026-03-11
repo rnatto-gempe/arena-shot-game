@@ -26,11 +26,15 @@ export interface RoomSnapshot {
 
 const MAX_PLAYERS = 8;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const COUNTDOWN_SECONDS = 5;
 
 class Room {
   state: RoomState = 'waiting';
   round = 0;
   players: Player[] = [];
+
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private countdownValue = 0;
 
   private send(ws: WebSocket, type: string, payload: unknown): void {
     if (ws.readyState === WebSocket.OPEN) {
@@ -52,6 +56,49 @@ class Room {
       round: this.round,
       players: this.players.map(({ ws: _ws, ...rest }) => rest),
     };
+  }
+
+  private broadcastRoomState(): void {
+    const snap = this.snapshot();
+    for (const p of this.players) {
+      this.send(p.ws, 'room_state', snap);
+    }
+  }
+
+  private cancelCountdown(): void {
+    if (this.countdownTimer !== null) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+  }
+
+  private startCountdown(): void {
+    this.state = 'countdown';
+    this.countdownValue = COUNTDOWN_SECONDS;
+    this.broadcast('countdown', { count: this.countdownValue });
+
+    this.countdownTimer = setInterval(() => {
+      this.countdownValue--;
+      if (this.countdownValue > 0) {
+        this.broadcast('countdown', { count: this.countdownValue });
+      } else {
+        this.cancelCountdown();
+        this.startRound();
+      }
+    }, 1000);
+  }
+
+  // Overridden in US-004; stub here so US-003 compiles cleanly
+  protected startRound(): void {
+    this.state = 'playing';
+    this.broadcastRoomState();
+  }
+
+  private checkCountdownConditions(): void {
+    const allReady = this.players.length >= 2 && this.players.every(p => p.ready);
+    if (allReady && this.state === 'waiting') {
+      this.startCountdown();
+    }
   }
 
   join(ws: WebSocket, payload: unknown): void {
@@ -84,17 +131,15 @@ class Room {
 
     this.players.push(player);
 
-    // welcome the joining player
-    this.send(ws, 'welcome', { id: player.id });
-
-    // notify others
-    this.broadcast('player_joined', { id: player.id, name: player.name, color: player.color }, ws);
-
-    // send room state to everyone
-    const snap = this.snapshot();
-    for (const p of this.players) {
-      this.send(p.ws, 'room_state', snap);
+    // If joining during countdown, cancel and return to waiting
+    if (this.state === 'countdown') {
+      this.cancelCountdown();
+      this.state = 'waiting';
     }
+
+    this.send(ws, 'welcome', { id: player.id });
+    this.broadcast('player_joined', { id: player.id, name: player.name, color: player.color }, ws);
+    this.broadcastRoomState();
   }
 
   leave(ws: WebSocket): void {
@@ -102,6 +147,21 @@ class Room {
     if (idx === -1) return;
     const [player] = this.players.splice(idx, 1);
     this.broadcast('player_left', { id: player.id, name: player.name });
+
+    // Cancel countdown if not enough players remain
+    if (this.state === 'countdown' && this.players.length < 2) {
+      this.cancelCountdown();
+      this.state = 'waiting';
+      this.broadcastRoomState();
+    }
+  }
+
+  markReady(ws: WebSocket): void {
+    const player = this.findBySocket(ws);
+    if (!player) return;
+    player.ready = true;
+    this.broadcastRoomState();
+    this.checkCountdownConditions();
   }
 
   findBySocket(ws: WebSocket): Player | undefined {
