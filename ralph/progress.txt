@@ -10,6 +10,20 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-006
+- Added Bullet interface and `bullets` array (exported) to gameLoop.ts
+- shoot(playerId, angle): checks playing state, player alive, 500ms cooldown, creates bullet
+- Bullet moves at 600px/s via vx/vy components; removed when out of arena bounds
+- game_update now includes bullets array with id/ownerId/x/y
+- 'shoot' handler added to server.ts; ignores dead players and non-playing state
+- startGameLoop() clears bullets on start; stopGameLoop() clears on stop
+- Files changed: src/gameLoop.ts, src/server.ts
+- **Learnings for future iterations:**
+  - `bullets` array is module-level in gameLoop.ts — collision detection (US-007) imports it directly
+  - Bullet removal uses reverse iteration (splice safe)
+  - lastShotAt map cleared on player leave via clearPlayerInput()
+---
+
 ## 2026-03-11 - US-005
 - Created src/gameLoop.ts: 20 ticks/s setInterval, processes movement, sends 'game_update'
 - InputState stored in Map<playerId, InputState>; only last input used per tick
