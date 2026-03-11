@@ -5,7 +5,7 @@
     "build": "tsc",
     "start:backend": "tsc && node dist/server.js",
     "start:frontend": "node server.js",
-    "start": "npm run start:backend & npm run start:frontend & wait",
+    "start": "npm run build && (node dist/server.js & node server.js & wait)",
     "dev": "tsc && (node dist/server.js & node server.js & wait)",
     "typecheck": "tsc --noEmit"
   },
