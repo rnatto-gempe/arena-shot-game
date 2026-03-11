@@ -28,6 +28,45 @@ const MAX_PLAYERS = 8;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const COUNTDOWN_SECONDS = 5;
 
+// Arena dimensions
+const ARENA_W = 800;
+const ARENA_H = 600;
+const SPAWN_MARGIN = 50;
+const MIN_SPAWN_DIST = 100;
+const MAX_SPAWN_ATTEMPTS = 50;
+
+// Fallback grid positions (up to 8 players)
+const GRID_SPAWNS: { x: number; y: number }[] = [
+  { x: 150, y: 150 }, { x: 650, y: 150 },
+  { x: 150, y: 450 }, { x: 650, y: 450 },
+  { x: 400, y: 150 }, { x: 400, y: 450 },
+  { x: 150, y: 300 }, { x: 650, y: 300 },
+];
+
+function generateSpawns(count: number): { x: number; y: number }[] {
+  const spawns: { x: number; y: number }[] = [];
+
+  for (let i = 0; i < count; i++) {
+    let placed = false;
+    for (let attempt = 0; attempt < MAX_SPAWN_ATTEMPTS; attempt++) {
+      const x = SPAWN_MARGIN + Math.random() * (ARENA_W - SPAWN_MARGIN * 2);
+      const y = SPAWN_MARGIN + Math.random() * (ARENA_H - SPAWN_MARGIN * 2);
+      const tooClose = spawns.some(s => Math.hypot(s.x - x, s.y - y) < MIN_SPAWN_DIST);
+      if (!tooClose) {
+        spawns.push({ x, y });
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      // Fall back to grid for this slot
+      spawns.push(GRID_SPAWNS[i % GRID_SPAWNS.length]);
+    }
+  }
+
+  return spawns;
+}
+
 class Room {
   state: RoomState = 'waiting';
   round = 0;
@@ -36,13 +75,13 @@ class Room {
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private countdownValue = 0;
 
-  private send(ws: WebSocket, type: string, payload: unknown): void {
+  send(ws: WebSocket, type: string, payload: unknown): void {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type, payload }));
     }
   }
 
-  private broadcast(type: string, payload: unknown, exclude?: WebSocket): void {
+  broadcast(type: string, payload: unknown, exclude?: WebSocket): void {
     for (const p of this.players) {
       if (p.ws !== exclude) {
         this.send(p.ws, type, payload);
@@ -58,7 +97,7 @@ class Room {
     };
   }
 
-  private broadcastRoomState(): void {
+  broadcastRoomState(): void {
     const snap = this.snapshot();
     for (const p of this.players) {
       this.send(p.ws, 'room_state', snap);
@@ -88,10 +127,30 @@ class Room {
     }, 1000);
   }
 
-  // Overridden in US-004; stub here so US-003 compiles cleanly
-  protected startRound(): void {
+  startRound(): void {
     this.state = 'playing';
-    this.broadcastRoomState();
+    this.round++;
+
+    // Mark all connected players as alive for this round
+    for (const p of this.players) {
+      p.alive = true;
+      p.kills = 0;
+    }
+
+    // Assign spawn positions
+    const spawns = generateSpawns(this.players.length);
+    const spawnMap: Record<string, { x: number; y: number }> = {};
+    this.players.forEach((p, i) => {
+      p.x = spawns[i].x;
+      p.y = spawns[i].y;
+      spawnMap[p.id] = { x: p.x, y: p.y };
+    });
+
+    this.broadcast('round_start', {
+      round: this.round,
+      spawns: spawnMap,
+      players: this.players.map(p => ({ id: p.id, name: p.name, color: p.color, x: p.x, y: p.y })),
+    });
   }
 
   private checkCountdownConditions(): void {
