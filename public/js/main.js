@@ -45,7 +45,7 @@ function getMyId() {
 
 // ─── WebSocket ───────────────────────────────────────────────────────────────
 
-const WS_PATH = '/ws';
+const BACKEND_HOST = 'localhost:3000';
 const MAX_RETRIES = 10;
 const RETRY_DELAY_MS = 2000;
 
@@ -56,7 +56,7 @@ let reconnectTimer = null;
 
 function buildWsUrl() {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}${WS_PATH}`;
+  return `${proto}//${BACKEND_HOST}`;
 }
 
 function connect() {
