@@ -19,6 +19,11 @@ let prevState = {
   tick: 0,
 };
 
+/** Timestamp (ms) when the last game_update arrived */
+let lastTickTime = 0;
+/** Estimated tick interval in ms (default 50ms = 20 ticks/s) */
+let tickInterval = 50;
+
 /** @type {string|null} My player id */
 let myId = null;
 
@@ -55,6 +60,13 @@ export function destroyGame() {
  */
 export function applyGameUpdate(update) {
   prevState = { ...gameState, players: [...gameState.players], bullets: [...gameState.bullets] };
+  const now = performance.now();
+  if (lastTickTime > 0) {
+    const delta = now - lastTickTime;
+    // Smooth estimate: weighted average to avoid jitter
+    tickInterval = tickInterval * 0.8 + delta * 0.2;
+  }
+  lastTickTime = now;
   gameState = update;
   myId = getMyIdFn ? getMyIdFn() : null;
 }
@@ -153,8 +165,9 @@ function render(timestamp) {
 }
 
 function computeAlpha() {
-  // Simple: always show current state (no time-based interpolation without timestamps)
-  return 1;
+  if (lastTickTime === 0) return 1;
+  const elapsed = performance.now() - lastTickTime;
+  return Math.min(1, elapsed / tickInterval);
 }
 
 function drawPlayer(player, alpha) {
@@ -174,11 +187,11 @@ function drawPlayer(player, alpha) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Name
+  // Name — 20px above player center (i.e., above the circle top at y-15)
   ctx.fillStyle = '#fff';
   ctx.font = '12px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(player.name, x, y - 20);
+  ctx.fillText(player.name, x, y - 15 - 6);
 }
 
 function drawBullet(bullet, alpha) {

@@ -31,6 +31,12 @@
   - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
 ---
 
+## 2026-03-11 - US-005
+- Added proper tick-based linear interpolation to game.js: tracks lastTickTime/tickInterval (EWMA), computeAlpha() returns elapsed/tickInterval clamped to 1
+- Fixed name position: drawn 6px above circle top (y - 15 - 6)
+- Files changed: public/js/game.js
+---
+
 ## 2026-03-11 - US-004
 - Waiting room already in ui.js; fixed bug: handleRoomState wasn't calling hideCountdown() when room_state=waiting arrived during countdown
 - Fix: added hideCountdown() call in handleRoomState when payload.state === 'waiting'
