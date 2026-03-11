@@ -3,9 +3,9 @@
  * States: lobby | waiting | playing | dead | victory
  */
 
-import { initGame, destroyGame, applyGameUpdate, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos } from './game.js';
+import { initGame, destroyGame, applyGameUpdate, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos, setLocalInput } from './game.js';
 import { initInput, destroyInput } from './input.js';
-import { initUI, updateMuteBtn, showLobby, updateOnlineCount, showLobbyError, showWaiting, updateWaiting, showCountdown, hideCountdown, showHUD, showDeathOverlay, showVictoryOverlay, showReconnectOverlay, hideReconnectOverlay, getMyName, getMyColor } from './ui.js';
+import { initUI, updateMuteBtn, showLobby, updateOnlineCount, showLobbyError, showWaiting, updateWaiting, showCountdown, hideCountdown, showHUD, showDeathOverlay, showVictoryOverlay, showReconnectOverlay, hideReconnectOverlay, showKillFeed, getMyName, getMyColor } from './ui.js';
 import { initAudio, isMuted, setMuted, playShoot, playDeath, playVictory, playCountdownBeep } from './audio.js';
 
 // ─── Canvas HiDPI setup ──────────────────────────────────────────────────────
@@ -45,7 +45,7 @@ function getMyId() {
 
 // ─── WebSocket ───────────────────────────────────────────────────────────────
 
-const BACKEND_HOST = 'localhost:3000';
+const BACKEND_HOST = window.location.host;
 const MAX_RETRIES = 10;
 const RETRY_DELAY_MS = 2000;
 
@@ -221,23 +221,46 @@ function handleRoundStart() {
 
 function handleGameUpdate(payload) {
   if (state !== 'playing' && state !== 'dead') return;
-  applyGameUpdate(payload);
+  // Unpack compact payload to full format
+  const expanded = {
+    tick: payload.t ?? payload.tick,
+    players: (payload.p ?? payload.players ?? []).map((p) => ({
+      id: p.i ?? p.id,
+      x: p.x,
+      y: p.y,
+      alive: p.a ?? p.alive,
+      color: p.c ?? p.color,
+      name: p.n ?? p.name,
+    })),
+    bullets: (payload.b ?? payload.bullets ?? []).map((b) => ({
+      id: b.i ?? b.id,
+      ownerId: b.o ?? b.ownerId,
+      x: b.x,
+      y: b.y,
+      angle: b.g ?? b.angle,
+      color: b.c ?? b.color,
+    })),
+  };
+  applyGameUpdate(expanded);
 }
 
 function handlePlayerDied(payload) {
-  const { id, killerId, killerName, x, y, color } = payload;
+  const { playerId, playerName, playerColor, killerId, killerName, killerColor, x, y } = payload;
 
-  // Spawn particles
+  // Spawn particles in victim's color
   if (x != null && y != null) {
-    spawnDeathParticles(x, y, color || '#fff');
+    spawnDeathParticles(x, y, playerColor || '#fff');
   }
 
   // Remove from canvas after a short delay (300ms for particle animation)
-  setTimeout(() => markPlayerDead(id), 300);
+  setTimeout(() => markPlayerDead(playerId), 300);
 
   playDeath();
 
-  if (id === myId) {
+  // Show kill feed to ALL players
+  showKillFeed(killerName || '???', killerColor || '#fff', playerName || '???', playerColor || '#fff');
+
+  if (playerId === myId) {
     setState('dead');
     showDeathOverlay(killerName || 'Desconhecido');
   }

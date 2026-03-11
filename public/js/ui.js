@@ -286,6 +286,39 @@ export function hideReconnectOverlay() {
   if (overlay) overlay.remove();
 }
 
+// ─── Kill Feed ──────────────────────────────────────────────────────────────
+
+/**
+ * Show a kill notification to all players (top-right corner)
+ * @param {string} killerName
+ * @param {string} killerColor
+ * @param {string} victimName
+ * @param {string} victimColor
+ */
+export function showKillFeed(killerName, killerColor, victimName, victimColor) {
+  let container = document.getElementById('kill-feed');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'kill-feed';
+    document.getElementById('app').appendChild(container);
+  }
+
+  const entry = document.createElement('div');
+  entry.className = 'kill-feed-entry';
+  entry.innerHTML = `
+    <span style="color:${killerColor};font-weight:bold">${escapeHtml(killerName)}</span>
+    <span style="color:#888"> eliminou </span>
+    <span style="color:${victimColor};font-weight:bold">${escapeHtml(victimName)}</span>
+  `;
+  container.appendChild(entry);
+
+  // Auto-remove after 4 seconds
+  setTimeout(() => {
+    entry.classList.add('fade-out');
+    setTimeout(() => entry.remove(), 500);
+  }, 4000);
+}
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function clearUI() {

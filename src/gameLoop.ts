@@ -10,6 +10,7 @@ const BULLET_SPEED = 600; // px/s
 const BULLET_COOLDOWN_MS = 500;
 const ARENA_W = 800;
 const ARENA_H = 600;
+const BROADCAST_EVERY_N_TICKS = 2; // Send network update every 2 ticks (10/s instead of 20/s)
 
 export interface InputState {
   up: boolean;
@@ -157,8 +158,11 @@ function tick(): void {
 
         room.broadcast('player_died', {
           playerId: player.id,
+          playerName: player.name,
+          playerColor: player.color,
           killerId: b.ownerId,
           killerName: killer?.name ?? '',
+          killerColor: killer?.color ?? '#fff',
           x: player.x,
           y: player.y,
         });
@@ -188,20 +192,27 @@ function tick(): void {
     return;
   }
 
-  // Send game_update to all players
+  // Only broadcast every N ticks to reduce bandwidth
+  if (tickCounter % BROADCAST_EVERY_N_TICKS !== 0) return;
+
+  // Send game_update — compact payload (only alive players, short keys)
   room.broadcast('game_update', {
-    tick: tickCounter,
-    players: room.players.map(p => ({
-      id: p.id,
-      x: p.x,
-      y: p.y,
-      alive: p.alive,
-      color: p.color,
-      name: p.name,
+    t: tickCounter,
+    p: room.players.map(p => ({
+      i: p.id,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      a: p.alive,
+      c: p.color,
+      n: p.name,
     })),
-    bullets: bullets.map(b => {
-      const owner = room.players.find(p => p.id === b.ownerId);
-      return { id: b.id, ownerId: b.ownerId, x: b.x, y: b.y, angle: b.angle, color: owner?.color ?? '#fff' };
-    }),
+    b: bullets.map(b => ({
+      i: b.id,
+      o: b.ownerId,
+      x: Math.round(b.x),
+      y: Math.round(b.y),
+      g: b.angle,
+      c: room.players.find(p => p.id === b.ownerId)?.color ?? '#fff',
+    })),
   });
 }

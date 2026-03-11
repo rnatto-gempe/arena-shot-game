@@ -285,7 +285,7 @@ class Room {
       this.state = 'waiting';
     }
 
-    this.send(ws, 'welcome', { id: player.id });
+    this.send(ws, 'welcome', { id: player.id, name: player.name, color: player.color });
     this.broadcast('player_joined', { id: player.id, name: player.name, color: player.color }, ws);
     this.broadcastRoomState();
 

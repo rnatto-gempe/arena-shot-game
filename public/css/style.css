@@ -401,3 +401,34 @@ html, body {
   border-color: #888;
   color: #fff;
 }
+
+/* Kill Feed */
+#kill-feed {
+  position: absolute;
+  top: 10px;
+  right: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.kill-feed-entry {
+  background: rgba(0, 0, 0, 0.7);
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+  animation: killFeedIn 0.3s ease-out;
+}
+
+.kill-feed-entry.fade-out {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+@keyframes killFeedIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}

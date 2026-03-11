@@ -1,4 +1,5 @@
 /** @module input — Keyboard/mouse capture and throttled sending */
+import { setLocalInput } from './game.js';
 
 /** @type {(type: string, payload: object) => void} */
 let sendFn = null;
@@ -68,7 +69,10 @@ function setKey(key, value) {
     case 's': case 'S': case 'ArrowDown':  keys.down = value; break;
     case 'a': case 'A': case 'ArrowLeft':  keys.left = value; break;
     case 'd': case 'D': case 'ArrowRight': keys.right = value; break;
+    default: return;
   }
+  // Feed client-side prediction instantly (no network wait)
+  setLocalInput(keys);
 }
 
 function onMouseMove(e) {
@@ -96,9 +100,6 @@ function sendInputIfNeeded() {
   const now = Date.now();
   if (now - lastInputSent < INPUT_INTERVAL_MS) return;
   lastInputSent = now;
-
-  const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
 
   sendFn('input', { up: keys.up, down: keys.down, left: keys.left, right: keys.right });
 }

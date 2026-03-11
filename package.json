@@ -3,10 +3,9 @@
   "version": "1.0.0",
   "scripts": {
     "build": "tsc",
-    "start:backend": "tsc && node dist/server.js",
-    "start:frontend": "node server.js",
-    "start": "npm run build && (node dist/server.js & node server.js & wait)",
-    "dev": "tsc && (node dist/server.js & node server.js & wait)",
+    "start": "tsc && node dist/server.js",
+    "dev": "tsc && node dist/server.js",
+    "tunnel": "bash start-tunnel.sh",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

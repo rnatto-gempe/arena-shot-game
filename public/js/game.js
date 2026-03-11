@@ -1,5 +1,7 @@
 /** @module game — Canvas rendering */
 
+const BULLET_RADIUS = 4;
+
 /** @type {HTMLCanvasElement} */
 let canvas = null;
 /** @type {CanvasRenderingContext2D} */
@@ -32,6 +34,14 @@ let particles = [];
 
 /** @type {number} rAF handle */
 let rafId = null;
+
+/** Client-side prediction state */
+const localInput = { up: false, down: false, left: false, right: false };
+const PLAYER_SPEED = 200; // must match server
+const ARENA_W = 800;
+const ARENA_H = 600;
+const PLAYER_RADIUS = 15;
+let lastFrameTime = 0;
 
 /**
  * @param {HTMLCanvasElement} canvasEl
@@ -119,8 +129,37 @@ export function getLocalPlayerPos() {
   return player ? { x: player.x, y: player.y } : null;
 }
 
+/**
+ * Feed local input keys for client-side prediction
+ * @param {{ up: boolean, down: boolean, left: boolean, right: boolean }} keys
+ */
+export function setLocalInput(keys) {
+  localInput.up = keys.up;
+  localInput.down = keys.down;
+  localInput.left = keys.left;
+  localInput.right = keys.right;
+}
+
 function renderLoop(timestamp) {
   rafId = requestAnimationFrame(renderLoop);
+
+  // Client-side prediction: move local player instantly
+  if (lastFrameTime > 0 && myId) {
+    const dt = (timestamp - lastFrameTime) / 1000;
+    const me = gameState.players.find((p) => p.id === myId);
+    if (me && me.alive !== false) {
+      let dx = 0, dy = 0;
+      if (localInput.up) dy -= 1;
+      if (localInput.down) dy += 1;
+      if (localInput.left) dx -= 1;
+      if (localInput.right) dx += 1;
+      if (dx !== 0 && dy !== 0) { dx *= 0.7071; dy *= 0.7071; }
+      me.x = Math.max(PLAYER_RADIUS, Math.min(ARENA_W - PLAYER_RADIUS, me.x + dx * PLAYER_SPEED * dt));
+      me.y = Math.max(PLAYER_RADIUS, Math.min(ARENA_H - PLAYER_RADIUS, me.y + dy * PLAYER_SPEED * dt));
+    }
+  }
+  lastFrameTime = timestamp;
+
   render(timestamp);
 }
 
@@ -181,7 +220,7 @@ function drawPlayer(player, alpha) {
 
   ctx.beginPath();
   ctx.arc(x, y, 15, 0, Math.PI * 2);
-  ctx.fillStyle = player.color;
+  ctx.fillStyle = player.color || '#fff';
   ctx.fill();
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
@@ -191,7 +230,7 @@ function drawPlayer(player, alpha) {
   ctx.fillStyle = '#fff';
   ctx.font = '12px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(player.name, x, y - 15 - 6);
+  ctx.fillText(player.name || '', x, y - 15 - 6);
 }
 
 function drawBullet(bullet, alpha) {
@@ -207,21 +246,21 @@ function drawBullet(bullet, alpha) {
   const trailX = x - Math.cos(bullet.angle) * trailLen;
   const trailY = y - Math.sin(bullet.angle) * trailLen;
 
+  // Trail line
   ctx.beginPath();
   ctx.moveTo(trailX, trailY);
   ctx.lineTo(x, y);
-  ctx.strokeStyle = bullet.color;
+  ctx.strokeStyle = bullet.color || '#fff';
   ctx.lineWidth = 2;
   ctx.globalAlpha = 0.5;
   ctx.stroke();
   ctx.globalAlpha = 1;
 
+  // Bullet head dot
   ctx.beginPath();
-  ctx.moveTo(trailX, trailY);
-  ctx.lineTo(x, y);
-  ctx.strokeStyle = bullet.color;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.arc(x, y, BULLET_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = bullet.color || '#fff';
+  ctx.fill();
 }
 
 function updateAndDrawParticles(timestamp) {

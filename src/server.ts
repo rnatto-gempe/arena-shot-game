@@ -1,4 +1,6 @@
 import * as http from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room, setMetricsEventEmitter } from './room';
 import { setPlayerInput, InputState, shoot } from './gameLoop';
@@ -7,6 +9,18 @@ import { buildMetricsSnapshot, addMetricsSubscriber, removeMetricsSubscriber, is
 setMetricsEventEmitter(sendMetricsEvent);
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const DASHBOARD_DIR = path.join(__dirname, '..', 'dashboard');
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+};
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -14,7 +28,26 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+function serveStatic(baseDir: string, urlPath: string, res: http.ServerResponse): boolean {
+  const safePath = urlPath === '/' ? '/index.html' : urlPath;
+  const filePath = path.join(baseDir, safePath);
+  // Prevent directory traversal
+  if (!filePath.startsWith(baseDir)) { return false; }
+  const ext = path.extname(filePath);
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  try {
+    const data = fs.readFileSync(filePath);
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const server = http.createServer((req, res) => {
+  const url = req.url || '/';
+
   // CORS preflight
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS_HEADERS);
@@ -23,7 +56,7 @@ const server = http.createServer((req, res) => {
   }
 
   // REST API routes
-  if (req.method === 'GET' && req.url === '/api/metrics') {
+  if (req.method === 'GET' && url === '/api/metrics') {
     const snapshot = buildMetricsSnapshot();
     const body = JSON.stringify(snapshot);
     res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) });
@@ -31,8 +64,17 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'text/plain' });
-  res.end('Not Found — this is the API/WS server. Frontend runs on port 3001.');
+  // Dashboard static files under /dashboard/
+  if (url.startsWith('/dashboard')) {
+    const subPath = url.replace(/^\/dashboard/, '') || '/';
+    if (serveStatic(DASHBOARD_DIR, subPath, res)) return;
+  }
+
+  // Frontend static files (default)
+  if (serveStatic(PUBLIC_DIR, url, res)) return;
+
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Not Found');
 });
 
 const wss = new WebSocketServer({ server });
@@ -100,8 +142,8 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
   }
 }
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server running on 0.0.0.0:${PORT}`);
 });
 
 export { server, wss };
