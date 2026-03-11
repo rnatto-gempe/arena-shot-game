@@ -2,6 +2,7 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
+import { room } from './room';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -46,14 +47,18 @@ wss.on('connection', (ws: WebSocket) => {
   });
 
   ws.on('close', () => {
-    // handled per-feature in future stories
+    room.leave(ws);
   });
 });
 
 function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown }): void {
-  // Message routing — expanded in future stories
-  void ws;
-  void message;
+  switch (message.type) {
+    case 'join':
+      room.join(ws, message.payload ?? {});
+      break;
+    default:
+      break;
+  }
 }
 
 server.listen(PORT, () => {
