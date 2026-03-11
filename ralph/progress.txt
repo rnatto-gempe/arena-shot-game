@@ -1,0 +1,4 @@
+# Ralph Progress — Arena Shot Frontend
+# Branch: ralph/arena-shot-frontend
+# Started: 2026-03-11
+
