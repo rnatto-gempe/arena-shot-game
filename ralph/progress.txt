@@ -10,6 +10,21 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-005
+- Created src/gameLoop.ts: 20 ticks/s setInterval, processes movement, sends 'game_update'
+- InputState stored in Map<playerId, InputState>; only last input used per tick
+- Player speed 200px/s, clamped to arena (0-800 x, 0-600 y) with radius 15
+- Diagonal movement normalized via 1/√2 factor
+- startGameLoop() called from room.startRound(); stopGameLoop() called when state !== 'playing'
+- clearPlayerInput() called on player leave
+- 'input' message handler added to server.ts; silently ignores during non-playing states
+- Files changed: src/gameLoop.ts (new), src/room.ts, src/server.ts
+- **Learnings for future iterations:**
+  - playerInputs Map is exported from gameLoop.ts — bullets (US-006) can read player position directly from room.players
+  - game_update includes `bullets: []` placeholder — populate in US-006
+  - stopGameLoop() is idempotent (checks for null timer)
+---
+
 ## 2026-03-11 - US-004
 - Implemented generateSpawns(count): random positions with MIN_SPAWN_DIST=100, MARGIN=50, MAX_ATTEMPTS=50
 - Falls back to GRID_SPAWNS (8 pre-calculated positions) if random fails
