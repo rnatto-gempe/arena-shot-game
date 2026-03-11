@@ -10,6 +10,18 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-007
+- Added collision detection in tick(): euclidean distance < 18px (PLAYER_RADIUS 15 + BULLET_RADIUS 3)
+- Skips owner's own bullets; on hit: player.alive=false, bullet removed, killer.kills++ / killsAllTime++
+- Broadcasts 'player_died' with playerId, killerId, killerName, x, y
+- Added emitMetricsEvent() stub to Room class (no-op until US-011)
+- Files changed: src/gameLoop.ts, src/room.ts
+- **Learnings for future iterations:**
+  - Collision loop uses reverse iteration on bullets (splice-safe); breaks inner loop after bullet consumed
+  - emitMetricsEvent() is already called from collision code — US-011 just needs to implement the body
+  - killsAllTime increments here (not reset per round); kills is per-round (reset in startRound)
+---
+
 ## 2026-03-11 - US-006
 - Added Bullet interface and `bullets` array (exported) to gameLoop.ts
 - shoot(playerId, angle): checks playing state, player alive, 500ms cooldown, creates bullet
