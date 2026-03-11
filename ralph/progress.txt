@@ -31,6 +31,11 @@
   - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
 ---
 
+## 2026-03-11 - US-009
+- Death particles already in game.js: 8-12 particles at player position, player color, 300ms animation, player hidden after setTimeout 300ms
+- Files changed: none (already in game.js/main.js)
+---
+
 ## 2026-03-11 - US-008
 - Victory overlay verified in browser: VITÓRIA! in gold, score table sorted by kills (first row gold), countdown text, canvas behind
 - Files changed: none (already in ui.js/main.js)
