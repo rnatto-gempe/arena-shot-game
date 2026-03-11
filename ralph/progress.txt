@@ -10,6 +10,21 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-008
+- Added endRound(winnerId) to Room: stops game loop, sets 'victory' state, increments roundsWon
+- Broadcasts 'round_end' with winnerId, winnerName, round, duration, scores array
+- Stores result in roundHistory (capped at 20); calls emitMetricsEvent('round_end', ...)
+- After 5s victory timer: resets players (alive, kills, ready), sets 'waiting', broadcasts room_state
+- Victory timer checks players.length === 0 before resetting (skips if room empty)
+- gameLoop tick: counts alive players after collision; if <= 1, calls room.endRound() and returns early
+- Files changed: src/room.ts, src/gameLoop.ts
+- **Learnings for future iterations:**
+  - RoundResult interface exported from room.ts — use in metrics endpoint (US-009)
+  - roundHistory array is on room object — accessible as room.roundHistory
+  - victoryTimer is a setTimeout (not interval); set to null after firing
+  - stopGameLoop() imported from gameLoop — circular import avoided because gameLoop also imports room
+---
+
 ## 2026-03-11 - US-007
 - Added collision detection in tick(): euclidean distance < 18px (PLAYER_RADIUS 15 + BULLET_RADIUS 3)
 - Skips owner's own bullets; on hit: player.alive=false, bullet removed, killer.kills++ / killsAllTime++
