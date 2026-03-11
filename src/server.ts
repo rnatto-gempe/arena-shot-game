@@ -4,7 +4,7 @@ import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room } from './room';
 import { setPlayerInput, InputState, shoot } from './gameLoop';
-import { buildMetricsSnapshot } from './metrics';
+import { buildMetricsSnapshot, addMetricsSubscriber, removeMetricsSubscriber, isMetricsSubscriber } from './metrics';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -59,7 +59,11 @@ wss.on('connection', (ws: WebSocket) => {
   });
 
   ws.on('close', () => {
-    room.leave(ws);
+    if (isMetricsSubscriber(ws)) {
+      removeMetricsSubscriber(ws);
+    } else {
+      room.leave(ws);
+    }
   });
 });
 
@@ -91,6 +95,15 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
       const raw = message.payload as { angle?: unknown } | undefined ?? {};
       const angle = typeof raw.angle === 'number' ? raw.angle : 0;
       shoot(player.id, angle);
+      break;
+    }
+    case 'metrics_subscribe': {
+      const added = addMetricsSubscriber(ws);
+      if (!added) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'error', payload: { message: 'Max metrics subscribers reached' } }));
+        }
+      }
       break;
     }
     default:
