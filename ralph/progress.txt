@@ -10,6 +10,17 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-009
+- Created src/metrics.ts: buildMetricsSnapshot() returns server uptime, tickRate, currentTick, avg/peak tick duration, memory, room state, player stats, roundHistory
+- recordTickDuration() accumulates last 100 tick durations; called from gameLoop tick
+- GET /api/metrics handler added to server.ts HTTP router (before static file fallback)
+- Files changed: src/metrics.ts (new), src/server.ts, src/gameLoop.ts
+- **Learnings for future iterations:**
+  - buildMetricsSnapshot() is a pure read — no side effects, safe to call anytime
+  - US-010 WS subscription sends same buildMetricsSnapshot() payload every 1s
+  - recordTickDuration recorded before round-end check so it captures full tick cost
+---
+
 ## 2026-03-11 - US-008
 - Added endRound(winnerId) to Room: stops game loop, sets 'victory' state, increments roundsWon
 - Broadcasts 'round_end' with winnerId, winnerName, round, duration, scores array
