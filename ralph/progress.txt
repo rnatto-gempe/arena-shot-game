@@ -31,6 +31,16 @@
   - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
 ---
 
+## 2026-03-11 - US-008
+- Victory overlay verified in browser: VITÓRIA! in gold, score table sorted by kills (first row gold), countdown text, canvas behind
+- Files changed: none (already in ui.js/main.js)
+---
+
+## 2026-03-11 - US-007
+- Death overlay verified in browser: VOCÊ MORREU in red, killer name, Assistindo..., canvas/HUD visible behind semi-transparent overlay
+- Files changed: none (already in ui.js/main.js)
+---
+
 ## 2026-03-11 - US-006
 - input.js already fully implemented; wired playShoot() call in main.js send() function when type='shoot'
 - Files changed: public/js/main.js (playShoot call)
