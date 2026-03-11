@@ -1,0 +1,25 @@
+# Ralph Progress — Arena Shot Backend
+# Branch: ralph/backend-arena-shot
+# Started: 2026-03-11
+
+## Codebase Patterns
+- TypeScript with strict mode, target ES2020, commonjs, outDir=dist, rootDir=src
+- `npm run typecheck` runs `tsc --noEmit` — must pass before commit
+- HTTP server uses native `http` module (no Express); static files served from `public/`
+- WebSocket via `ws` package attached to same http.Server instance
+- All WS messages use `{ type, payload }` JSON format with try/catch parsing
+- Entry point: `src/server.ts` → compiles to `dist/server.js`
+
+## 2026-03-11 - US-001
+- Implemented HTTP server on PORT env var (default 3000) with native `http` module
+- Serves static files from `public/` with MIME type detection
+- GET / returns public/index.html
+- WebSocket server via `ws` attached to same HTTP server
+- Message handling skeleton with try/catch JSON parsing
+- Files created: src/server.ts, public/index.html, package.json, tsconfig.json
+- **Learnings for future iterations:**
+  - handleMessage() in server.ts is the central dispatch — extend it in future stories
+  - Export `server` and `wss` for reuse in other modules
+  - `void ws; void message;` used to suppress unused-var warnings in skeleton handlers
+---
+

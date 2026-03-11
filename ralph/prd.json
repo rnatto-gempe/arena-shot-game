@@ -1,0 +1,202 @@
+{
+  "project": "Arena Shot Backend",
+  "branchName": "ralph/backend-arena-shot",
+  "description": "Servidor WebSocket Node.js para o jogo Arena Shot — game loop autoritativo, colisões, rounds e métricas",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "HTTP Server + Static Files + WebSocket Setup",
+      "description": "As a developer, I need an HTTP server that serves static files from public/ and accepts WebSocket connections on the same port.",
+      "acceptanceCriteria": [
+        "Server starts on port 3000 (or PORT env var)",
+        "Serves public/ as static files",
+        "GET / returns public/index.html",
+        "WebSocket accepts connections on ws://localhost:3000",
+        "Logs 'Server running on port 3000' to console",
+        "Uses 'ws' npm package for WebSocket",
+        "Uses native Node http module (no Express)",
+        "All WS messages follow { type, payload } format with try/catch JSON parsing",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Player Join and Disconnect",
+      "description": "As a player, when I connect and send 'join', I receive confirmation and enter the room.",
+      "acceptanceCriteria": [
+        "On 'join' message, creates Player with unique id (crypto.randomBytes(4).toString('hex'))",
+        "Sends 'welcome' with player id to the joining player",
+        "Sends 'player_joined' to all other players",
+        "Sends 'room_state' to everyone",
+        "If room full (8 players), sends 'error' and closes connection",
+        "Validates name (max 12 chars, trim) and color (valid hex)",
+        "On disconnect, sends 'player_left' to remaining players",
+        "Room is a global singleton (single room v1)",
+        "If player joins during 'playing' state, enters as spectator (alive: false) for next round",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Ready System and Countdown",
+      "description": "As a player, I can mark myself ready and when all players are ready the countdown starts.",
+      "acceptanceCriteria": [
+        "On 'ready' message, marks player as ready: true",
+        "Sends updated 'room_state' to everyone",
+        "When all ready AND players.length >= 2, starts countdown",
+        "Sends 'countdown' each second (5, 4, 3, 2, 1)",
+        "If player leaves during countdown and players < 2, cancels countdown",
+        "If new player joins during countdown, cancels countdown and returns to waiting",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Spawn Positions",
+      "description": "As a server, I generate spawn positions with minimum distance between players when a round starts.",
+      "acceptanceCriteria": [
+        "Generates random spawn positions for each player at round start",
+        "Minimum distance between any pair of spawns: 100px",
+        "Spawns within arena with 50px margin from borders (arena 800x600)",
+        "Falls back to pre-calculated grid positions if random algorithm fails after 50 attempts",
+        "Sends 'round_start' with spawn positions to all players",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Game Loop and Player Movement",
+      "description": "As a server, I process player inputs and update positions at 20 ticks/s.",
+      "acceptanceCriteria": [
+        "Game loop runs every 50ms (20 ticks/s) during 'playing' state",
+        "Processes 'input' from each player: applies movement based on keys and deltaTime",
+        "Player speed: 200px/s",
+        "Player cannot leave arena bounds (0-800 X, 0-600 Y, considering radius 15)",
+        "Sends 'game_update' with all player positions and bullets each tick",
+        "game_update includes sequential 'tick' field",
+        "Stores only last input per player, processes on next tick (discards intermediates)",
+        "Ignores input messages during non-playing states silently",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Shooting and Bullet Movement",
+      "description": "As a server, I process shots and move bullets each tick.",
+      "acceptanceCriteria": [
+        "On 'shoot' message, creates bullet if cooldown >= 500ms since player's last shot",
+        "Bullet moves at 600px/s in the angle direction",
+        "Removes bullet when it exits arena bounds",
+        "Bullets included in game_update each tick",
+        "Ignores 'shoot' if player is dead",
+        "Ignores 'shoot' during non-playing states",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Collision Detection and Player Death",
+      "description": "As a server, I detect collisions between bullets and players.",
+      "acceptanceCriteria": [
+        "Each tick, checks euclidean distance of each bullet with each alive player",
+        "Collision threshold: distance < 18px (player radius 15 + bullet radius 3)",
+        "Bullet does NOT collide with its owner (ownerId)",
+        "On collision: marks player as alive: false, removes bullet",
+        "Sends 'player_died' with playerId, killerId, killerName, x, y (death position)",
+        "Increments kills counter for the killer",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Round End and Victory Cycle",
+      "description": "As a server, I detect when a round ends and manage the round cycle.",
+      "acceptanceCriteria": [
+        "Each tick, counts alive players",
+        "If aliveCount === 1: round ends, remaining player wins",
+        "If aliveCount === 0: round ends in draw (winnerId: null)",
+        "Sends 'round_end' with winnerId, winnerName, and scores array",
+        "Changes state to 'victory'",
+        "After 5 seconds, resets all players (alive, kills, ready)",
+        "Victory timer checks if players are connected before resetting; if room empty, cancels timer",
+        "Increments round counter",
+        "Changes state to 'waiting', sends 'room_state'",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "REST Metrics Endpoint",
+      "description": "As an operator, I want GET /api/metrics to return a complete snapshot of server and room state.",
+      "acceptanceCriteria": [
+        "GET /api/metrics returns JSON with status 200",
+        "Includes server uptime, tickRate, currentTick, avg/peak tick duration",
+        "Includes memory usage via process.memoryUsage()",
+        "Includes room state, player counts, active bullets count",
+        "Includes player list with individual stats (kills, killsAllTime, roundsWon, latency)",
+        "Includes history of last 20 round results",
+        "Response time < 5ms (data already in memory)",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "WebSocket Metrics Subscription",
+      "description": "As an operator, I want to subscribe via WebSocket to receive metrics updates every 1 second.",
+      "acceptanceCriteria": [
+        "Client can subscribe by sending 'metrics_subscribe'",
+        "Server sends 'metrics_update' every 1 second to subscribers (same format as GET /api/metrics)",
+        "Metrics subscribers do NOT appear as players in the room",
+        "On disconnect, removes from subscriber list",
+        "Maximum 5 simultaneous metrics subscribers",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Real-time Metrics Events",
+      "description": "As an operator, I want to receive instant events (kills, joins, round end) without waiting for 1s polling.",
+      "acceptanceCriteria": [
+        "Sends 'metrics_event' instantly to subscribers on key events",
+        "Events: player_joined, player_left, player_died, round_start, round_end",
+        "Each event includes timestamp",
+        "player_died event includes killerName and victimName",
+        "round_end event includes winnerName, round number, and duration",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
