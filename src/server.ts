@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room } from './room';
-import { setPlayerInput, InputState } from './gameLoop';
+import { setPlayerInput, InputState, shoot } from './gameLoop';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -71,6 +71,15 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
         left: raw.left === true,
         right: raw.right === true,
       });
+      break;
+    }
+    case 'shoot': {
+      if (room.state !== 'playing') break;
+      const player = room.findBySocket(ws);
+      if (!player || !player.alive) break;
+      const raw = message.payload as { angle?: unknown } | undefined ?? {};
+      const angle = typeof raw.angle === 'number' ? raw.angle : 0;
+      shoot(player.id, angle);
       break;
     }
     default:
