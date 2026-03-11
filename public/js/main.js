@@ -1,9 +1,8 @@
 /**
  * @module main — State machine + WebSocket bootstrap for Arena Shot
- * States: lobby | waiting | playing | dead | victory
  */
 
-import { initGame, destroyGame, applyGameUpdate, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos, setLocalInput } from './game.js';
+import { initGame, destroyGame, applyGameUpdate, setPlayerInfo, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos, setLocalInput } from './game.js';
 import { initInput, destroyInput } from './input.js';
 import { initUI, updateMuteBtn, showLobby, updateOnlineCount, showLobbyError, showWaiting, updateWaiting, showCountdown, hideCountdown, showHUD, showDeathOverlay, showVictoryOverlay, showReconnectOverlay, hideReconnectOverlay, showKillFeed, getMyName, getMyColor } from './ui.js';
 import { initAudio, isMuted, setMuted, playShoot, playDeath, playVictory, playCountdownBeep } from './audio.js';
@@ -19,29 +18,17 @@ canvas.style.height = '600px';
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
-/** @type {'lobby'|'waiting'|'playing'|'dead'|'victory'} */
 let state = 'lobby';
-
-/** @type {string|null} My player id from welcome */
 let myId = null;
-
-/** @type {object} Latest room state */
 let roomState = { players: [], state: 'waiting' };
-
-/** @type {number} Countdown interval id */
 let countdownInterval = null;
 
-function getState() {
-  return state;
-}
+/** Player info cache from round_start (id -> {color, name}) */
+const playerInfoCache = new Map();
 
-function setState(newState) {
-  state = newState;
-}
-
-function getMyId() {
-  return myId;
-}
+function getState() { return state; }
+function setState(s) { state = s; }
+function getMyId() { return myId; }
 
 // ─── WebSocket ───────────────────────────────────────────────────────────────
 
@@ -49,10 +36,8 @@ const BACKEND_HOST = window.location.host;
 const MAX_RETRIES = 10;
 const RETRY_DELAY_MS = 2000;
 
-/** @type {WebSocket|null} */
 let ws = null;
 let retries = 0;
-let reconnectTimer = null;
 
 function buildWsUrl() {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -60,13 +45,12 @@ function buildWsUrl() {
 }
 
 function connect() {
-  const url = buildWsUrl();
-  ws = new WebSocket(url);
-
+  ws = new WebSocket(buildWsUrl());
+  ws.binaryType = 'arraybuffer';
   ws.addEventListener('open', onOpen);
   ws.addEventListener('message', onMessage);
   ws.addEventListener('close', onClose);
-  ws.addEventListener('error', () => { /* handled by close */ });
+  ws.addEventListener('error', () => {});
 }
 
 function onOpen() {
@@ -74,7 +58,6 @@ function onOpen() {
   setConnIndicator(true);
   hideReconnectOverlay();
 
-  // Re-join if we have saved session data
   const savedName = sessionStorage.getItem('playerName') || getMyName();
   const savedColor = sessionStorage.getItem('playerColor') || getMyColor();
   if (savedName && state !== 'lobby') {
@@ -85,44 +68,23 @@ function onOpen() {
 function onClose() {
   setConnIndicator(false);
   ws = null;
-
   if (retries >= MAX_RETRIES) {
-    showReconnectOverlay(
-      'Não foi possível reconectar. Recarregue a página.',
-      ''
-    );
+    showReconnectOverlay('Não foi possível reconectar. Recarregue a página.', '');
     return;
   }
-
   retries++;
-  showReconnectOverlay(
-    'Reconectando...',
-    `Tentativa ${retries}/${MAX_RETRIES}`
-  );
-  reconnectTimer = setTimeout(() => {
-    connect();
-  }, RETRY_DELAY_MS);
+  showReconnectOverlay('Reconectando...', `Tentativa ${retries}/${MAX_RETRIES}`);
+  setTimeout(connect, RETRY_DELAY_MS);
 }
 
-/**
- * @param {MessageEvent} e
- */
 function onMessage(e) {
   let msg;
-  try {
-    msg = JSON.parse(e.data);
-  } catch {
-    return;
-  }
+  try { msg = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data)); } catch { return; }
   const { type, payload } = msg;
   if (!type) return;
   handleMessage(type, payload || {});
 }
 
-/**
- * @param {string} type
- * @param {object} payload
- */
 function send(type, payload = {}) {
   if (type === 'shoot') playShoot();
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -132,39 +94,16 @@ function send(type, payload = {}) {
 
 // ─── Message Handlers ────────────────────────────────────────────────────────
 
-/**
- * @param {string} type
- * @param {object} payload
- */
 function handleMessage(type, payload) {
   switch (type) {
-    case 'welcome':
-      handleWelcome(payload);
-      break;
-    case 'room_state':
-      handleRoomState(payload);
-      break;
-    case 'countdown':
-      handleCountdown(payload);
-      break;
-    case 'round_start':
-      handleRoundStart(payload);
-      break;
-    case 'game_update':
-      handleGameUpdate(payload);
-      break;
-    case 'player_died':
-      handlePlayerDied(payload);
-      break;
-    case 'round_end':
-      handleRoundEnd(payload);
-      break;
-    case 'error':
-      handleError(payload);
-      break;
-    default:
-      // Unknown types silently ignored
-      break;
+    case 'welcome': handleWelcome(payload); break;
+    case 'room_state': handleRoomState(payload); break;
+    case 'countdown': handleCountdown(payload); break;
+    case 'round_start': handleRoundStart(payload); break;
+    case 'game_update': handleGameUpdate(payload); break;
+    case 'player_died': handlePlayerDied(payload); break;
+    case 'round_end': handleRoundEnd(payload); break;
+    case 'error': handleError(payload); break;
   }
 }
 
@@ -173,91 +112,82 @@ function handleWelcome(payload) {
   sessionStorage.setItem('playerName', getMyName() || payload.name || '');
   sessionStorage.setItem('playerColor', getMyColor() || payload.color || '#FF4444');
   setState('waiting');
-  showWaiting(
-    (roomState.players || []),
-    countReady(roomState.players),
-    (roomState.players || []).length
-  );
+  showWaiting(roomState.players || [], countReady(roomState.players), (roomState.players || []).length);
 }
 
 function handleRoomState(payload) {
   roomState = payload;
-
   const playerCount = (payload.players || []).length;
 
-  if (state === 'lobby') {
-    updateOnlineCount(playerCount);
-    return;
-  }
+  if (state === 'lobby') { updateOnlineCount(playerCount); return; }
 
-  if (state === 'waiting' || state === 'victory') {
-    if (payload.state === 'waiting') {
-      clearCountdown();
-      hideCountdown();
-      if (state === 'victory') {
-        setState('waiting');
-        showWaiting(payload.players, countReady(payload.players), playerCount);
-        return;
-      }
-      updateWaiting(payload.players, countReady(payload.players), playerCount);
+  if ((state === 'waiting' || state === 'victory') && payload.state === 'waiting') {
+    clearCountdown();
+    hideCountdown();
+    if (state === 'victory') {
+      setState('waiting');
+      showWaiting(payload.players, countReady(payload.players), playerCount);
+      return;
     }
+    updateWaiting(payload.players, countReady(payload.players), playerCount);
   }
 }
 
 function handleCountdown(payload) {
   if (state !== 'waiting') return;
-  const n = payload.value ?? payload.count ?? payload.n ?? 0;
-  showCountdown(n);
+  showCountdown(payload.value ?? payload.count ?? 0);
   playCountdownBeep();
 }
 
-function handleRoundStart() {
+function handleRoundStart(payload) {
   clearCountdown();
   hideCountdown();
   clearDeadPlayers();
   setState('playing');
   showHUD();
+
+  // Cache player info (color, name) — sent once per round
+  playerInfoCache.clear();
+  if (payload.players) {
+    for (const p of payload.players) {
+      playerInfoCache.set(p.id, { color: p.color, name: p.name });
+    }
+    setPlayerInfo(payload.players);
+  }
 }
 
 function handleGameUpdate(payload) {
   if (state !== 'playing' && state !== 'dead') return;
-  // Unpack compact payload to full format
-  const expanded = {
-    tick: payload.t ?? payload.tick,
-    players: (payload.p ?? payload.players ?? []).map((p) => ({
-      id: p.i ?? p.id,
-      x: p.x,
-      y: p.y,
-      alive: p.a ?? p.alive,
-      color: p.c ?? p.color,
-      name: p.n ?? p.name,
-    })),
-    bullets: (payload.b ?? payload.bullets ?? []).map((b) => ({
-      id: b.i ?? b.id,
-      ownerId: b.o ?? b.ownerId,
-      x: b.x,
-      y: b.y,
-      angle: b.g ?? b.angle,
-      color: b.c ?? b.color,
-    })),
-  };
-  applyGameUpdate(expanded);
+
+  // Unpack array format: p=[[id,x,y,alive],...], b=[[id,x,y,angle,color],...]
+  const rawPlayers = payload.p ?? payload.players ?? [];
+  const rawBullets = payload.b ?? payload.bullets ?? [];
+
+  const players = rawPlayers.map((p) => {
+    if (Array.isArray(p)) {
+      const info = playerInfoCache.get(p[0]);
+      return { id: p[0], x: p[1], y: p[2], alive: p[3] === 1, color: info?.color || '#fff', name: info?.name || '' };
+    }
+    // Fallback for object format
+    return { id: p.i ?? p.id, x: p.x, y: p.y, alive: p.a ?? p.alive, color: p.c ?? p.color, name: p.n ?? p.name };
+  });
+
+  const bullets = rawBullets.map((b) => {
+    if (Array.isArray(b)) {
+      return { id: b[0], x: b[1], y: b[2], angle: b[3], color: b[4] || '#fff' };
+    }
+    return { id: b.i ?? b.id, x: b.x, y: b.y, angle: b.g ?? b.angle, color: b.c ?? b.color };
+  });
+
+  applyGameUpdate({ tick: payload.t ?? payload.tick, players, bullets });
 }
 
 function handlePlayerDied(payload) {
-  const { playerId, playerName, playerColor, killerId, killerName, killerColor, x, y } = payload;
+  const { playerId, playerName, playerColor, killerName, killerColor, x, y } = payload;
 
-  // Spawn particles in victim's color
-  if (x != null && y != null) {
-    spawnDeathParticles(x, y, playerColor || '#fff');
-  }
-
-  // Remove from canvas after a short delay (300ms for particle animation)
+  if (x != null && y != null) spawnDeathParticles(x, y, playerColor || '#fff');
   setTimeout(() => markPlayerDead(playerId), 300);
-
   playDeath();
-
-  // Show kill feed to ALL players
   showKillFeed(killerName || '???', killerColor || '#fff', playerName || '???', playerColor || '#fff');
 
   if (playerId === myId) {
@@ -269,24 +199,12 @@ function handlePlayerDied(payload) {
 function handleRoundEnd(payload) {
   setState('victory');
   playVictory();
-
   const scores = (payload.scores || []).map((s) => ({ name: s.name, kills: s.kills ?? 0 }));
-  showVictoryOverlay(
-    payload.winnerId,
-    payload.winnerName || 'Desconhecido',
-    myId,
-    scores,
-    5,
-    () => {
-      // onCountdownEnd: wait for room_state with waiting to trigger showWaiting
-    }
-  );
+  showVictoryOverlay(payload.winnerId, payload.winnerName || 'Desconhecido', myId, scores, 5, () => {});
 }
 
 function handleError(payload) {
-  if (state === 'lobby') {
-    showLobbyError(payload.message || 'Erro desconhecido');
-  }
+  if (state === 'lobby') showLobbyError(payload.message || 'Erro desconhecido');
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -304,50 +222,34 @@ function countReady(players) {
 }
 
 function clearCountdown() {
-  if (countdownInterval) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
+  if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
 }
 
 // ─── Audio unlock ────────────────────────────────────────────────────────────
 
 let audioUnlocked = false;
-
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   initAudio();
-  // Auto-unmute on first user interaction (per spec: starts muted)
-  // setMuted(false); // keep muted until user clicks mute button
   updateMuteBtn('[SOM OFF]');
 }
 
 // ─── Init ────────────────────────────────────────────────────────────────────
 
 function init() {
-  const uiEl = /** @type {HTMLDivElement} */ (document.getElementById('ui'));
-
+  const uiEl = document.getElementById('ui');
   initUI(uiEl, send, getState, () => {
-    // Mute toggle callback
     unlockAudio();
     const nowMuted = !isMuted();
     setMuted(nowMuted);
     updateMuteBtn(nowMuted ? '[SOM OFF]' : '[SOM ON]');
   });
-
   initGame(canvas, getMyId);
-
   initInput(canvas, send, getState, getLocalPlayerPos);
-
-  // Unlock audio on any interaction
   document.addEventListener('click', unlockAudio, { once: true });
   document.addEventListener('keydown', unlockAudio, { once: true });
-
-  // Show lobby
   showLobby(0);
-
-  // Start WS connection
   connect();
 }
 

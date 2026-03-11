@@ -28,34 +28,40 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-function serveStatic(baseDir: string, urlPath: string, res: http.ServerResponse): boolean {
-  const safePath = urlPath === '/' ? '/index.html' : urlPath;
-  const filePath = path.join(baseDir, safePath);
-  // Prevent directory traversal
-  if (!filePath.startsWith(baseDir)) { return false; }
-  const ext = path.extname(filePath);
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  try {
-    const data = fs.readFileSync(filePath);
-    res.writeHead(200, { 'Content-Type': contentType });
-    res.end(data);
-    return true;
-  } catch {
-    return false;
+// ─── Static file cache (read once, serve from memory) ─────────────────────
+const fileCache = new Map<string, { data: Buffer; contentType: string }>();
+
+function loadStaticDir(baseDir: string, prefix: string): void {
+  if (!fs.existsSync(baseDir)) return;
+  const entries = fs.readdirSync(baseDir, { withFileTypes: true, recursive: true });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const fullPath = path.join((entry as any).parentPath ?? (entry as any).path ?? baseDir, entry.name);
+    const relative = '/' + path.relative(baseDir, fullPath).replace(/\\/g, '/');
+    const ext = path.extname(fullPath);
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const data = fs.readFileSync(fullPath);
+    const cacheKey = prefix + relative;
+    fileCache.set(cacheKey, { data, contentType });
+    if (relative === '/index.html') {
+      fileCache.set(prefix + '/', { data, contentType });
+      if (prefix === '') fileCache.set('/', { data, contentType });
+    }
   }
 }
+
+loadStaticDir(PUBLIC_DIR, '');
+loadStaticDir(DASHBOARD_DIR, '/dashboard');
 
 const server = http.createServer((req, res) => {
   const url = req.url || '/';
 
-  // CORS preflight
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS_HEADERS);
     res.end();
     return;
   }
 
-  // REST API routes
   if (req.method === 'GET' && url === '/api/metrics') {
     const snapshot = buildMetricsSnapshot();
     const body = JSON.stringify(snapshot);
@@ -64,20 +70,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Dashboard static files under /dashboard/
-  if (url.startsWith('/dashboard')) {
-    const subPath = url.replace(/^\/dashboard/, '') || '/';
-    if (serveStatic(DASHBOARD_DIR, subPath, res)) return;
+  // Serve from cache
+  const cached = fileCache.get(url);
+  if (cached) {
+    res.writeHead(200, {
+      'Content-Type': cached.contentType,
+      'Content-Length': String(cached.data.length),
+      'Cache-Control': 'public, max-age=60',
+    });
+    res.end(cached.data);
+    return;
   }
-
-  // Frontend static files (default)
-  if (serveStatic(PUBLIC_DIR, url, res)) return;
 
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not Found');
 });
 
-const wss = new WebSocketServer({ server });
+// ─── WebSocket — disable perMessageDeflate (adds latency) ─────────────────
+const wss = new WebSocketServer({ server, perMessageDeflate: false });
 
 wss.on('connection', (ws: WebSocket) => {
   ws.on('message', (raw) => {
@@ -85,7 +95,7 @@ wss.on('connection', (ws: WebSocket) => {
       const message = JSON.parse(raw.toString()) as { type: string; payload?: unknown };
       handleMessage(ws, message);
     } catch {
-      // ignore malformed messages
+      // ignore malformed
     }
   });
 

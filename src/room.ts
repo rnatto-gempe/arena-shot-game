@@ -103,9 +103,10 @@ class Room {
   }
 
   broadcast(type: string, payload: unknown, exclude?: WebSocket): void {
+    const msg = JSON.stringify({ type, payload });
     for (const p of this.players) {
-      if (p.ws !== exclude) {
-        this.send(p.ws, type, payload);
+      if (p.ws !== exclude && p.ws.readyState === WebSocket.OPEN) {
+        p.ws.send(msg);
       }
     }
   }
