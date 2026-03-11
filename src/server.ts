@@ -138,6 +138,12 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
       shoot(player.id, angle);
       break;
     }
+    case 'ping': {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send('{"type":"pong"}');
+      }
+      break;
+    }
     case 'metrics_subscribe': {
       const added = addMetricsSubscriber(ws);
       if (!added) {

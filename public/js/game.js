@@ -7,6 +7,11 @@ const ARENA_H = 600;
 const PLAYER_RADIUS = 15;
 const TWO_PI = Math.PI * 2;
 
+/** Current ping in ms */
+let currentPing = 0;
+
+export function setPing(ms) { currentPing = ms; }
+
 /** @type {HTMLCanvasElement} */
 let canvas = null;
 /** @type {CanvasRenderingContext2D} */
@@ -240,6 +245,12 @@ function render(timestamp) {
   ctx.font = '14px monospace';
   ctx.textAlign = 'left';
   ctx.fillText(`Vivos: ${alive}/${playerMap.size}`, 10, 24);
+
+  // Ping indicator (top-right)
+  const pingColor = currentPing < 80 ? '#44ff44' : currentPing < 150 ? '#ffff44' : '#ff4444';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = pingColor;
+  ctx.fillText(`${currentPing}ms`, ARENA_W - 10, 24);
 
   ctx.restore();
 }

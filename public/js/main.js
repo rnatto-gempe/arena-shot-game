@@ -2,7 +2,7 @@
  * @module main — State machine + WebSocket bootstrap for Arena Shot
  */
 
-import { initGame, destroyGame, applyGameUpdate, setPlayerInfo, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos, setLocalInput } from './game.js';
+import { initGame, destroyGame, applyGameUpdate, setPlayerInfo, spawnDeathParticles, markPlayerDead, clearDeadPlayers, getLocalPlayerPos, setLocalInput, setPing } from './game.js';
 import { initInput, destroyInput } from './input.js';
 import { initUI, updateMuteBtn, showLobby, updateOnlineCount, showLobbyError, showWaiting, updateWaiting, showCountdown, hideCountdown, showHUD, showDeathOverlay, showVictoryOverlay, showReconnectOverlay, hideReconnectOverlay, showKillFeed, getMyName, getMyColor } from './ui.js';
 import { initAudio, isMuted, setMuted, playShoot, playDeath, playVictory, playCountdownBeep } from './audio.js';
@@ -53,10 +53,32 @@ function connect() {
   ws.addEventListener('error', () => {});
 }
 
+// ─── Ping measurement ─────────────────────────────────────────────────────
+let pingStart = 0;
+let pingInterval = null;
+
+function startPingLoop() {
+  if (pingInterval) clearInterval(pingInterval);
+  sendPing();
+  pingInterval = setInterval(sendPing, 2000);
+}
+
+function stopPingLoop() {
+  if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+}
+
+function sendPing() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    pingStart = performance.now();
+    ws.send('{"type":"ping"}');
+  }
+}
+
 function onOpen() {
   retries = 0;
   setConnIndicator(true);
   hideReconnectOverlay();
+  startPingLoop();
 
   const savedName = sessionStorage.getItem('playerName') || getMyName();
   const savedColor = sessionStorage.getItem('playerColor') || getMyColor();
@@ -68,6 +90,7 @@ function onOpen() {
 function onClose() {
   setConnIndicator(false);
   ws = null;
+  stopPingLoop();
   if (retries >= MAX_RETRIES) {
     showReconnectOverlay('Não foi possível reconectar. Recarregue a página.', '');
     return;
@@ -103,6 +126,7 @@ function handleMessage(type, payload) {
     case 'game_update': handleGameUpdate(payload); break;
     case 'player_died': handlePlayerDied(payload); break;
     case 'round_end': handleRoundEnd(payload); break;
+    case 'pong': setPing(Math.round(performance.now() - pingStart)); break;
     case 'error': handleError(payload); break;
   }
 }
