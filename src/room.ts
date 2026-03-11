@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import { WebSocket } from 'ws';
+import { startGameLoop, clearPlayerInput } from './gameLoop';
 
 export type RoomState = 'waiting' | 'countdown' | 'playing' | 'victory';
 
@@ -151,6 +152,8 @@ class Room {
       spawns: spawnMap,
       players: this.players.map(p => ({ id: p.id, name: p.name, color: p.color, x: p.x, y: p.y })),
     });
+
+    startGameLoop();
   }
 
   private checkCountdownConditions(): void {
@@ -205,6 +208,7 @@ class Room {
     const idx = this.players.findIndex(p => p.ws === ws);
     if (idx === -1) return;
     const [player] = this.players.splice(idx, 1);
+    clearPlayerInput(player.id);
     this.broadcast('player_left', { id: player.id, name: player.name });
 
     // Cancel countdown if not enough players remain

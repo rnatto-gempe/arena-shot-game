@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room } from './room';
+import { setPlayerInput, InputState } from './gameLoop';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -59,6 +60,19 @@ function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown
     case 'ready':
       room.markReady(ws);
       break;
+    case 'input': {
+      if (room.state !== 'playing') break;
+      const player = room.findBySocket(ws);
+      if (!player || !player.alive) break;
+      const raw = message.payload as Partial<InputState> | undefined ?? {};
+      setPlayerInput(player.id, {
+        up: raw.up === true,
+        down: raw.down === true,
+        left: raw.left === true,
+        right: raw.right === true,
+      });
+      break;
+    }
     default:
       break;
   }
