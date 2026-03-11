@@ -2,6 +2,21 @@
 # Branch: ralph/backend-arena-shot
 # Started: 2026-03-11
 
+## 2026-03-11 - US-011
+- Replaced `emitMetricsEvent` no-op stub in Room with real implementation via injected callback
+- Added `setMetricsEventEmitter(fn)` export in room.ts to avoid circular import (metrics.ts already imports room.ts)
+- Wired `setMetricsEventEmitter(sendMetricsEvent)` in server.ts at module init
+- Added emitMetricsEvent calls: player_joined (join()), player_left (leave()), round_start (startRound())
+- round_end (endRound()) and player_died (gameLoop.ts) were already calling emitMetricsEvent
+- All events include timestamp field
+- player_died event includes killerName + victimName (set in US-007)
+- round_end event includes winnerName, round number, duration (set in US-008)
+- Files changed: src/room.ts, src/server.ts
+- **Learnings for future iterations:**
+  - Callback injection pattern (setMetricsEventEmitter) avoids circular import when room needs to call metrics
+  - All 5 required events now emitted: player_joined, player_left, player_died, round_start, round_end
+---
+
 ## Codebase Patterns
 - TypeScript with strict mode, target ES2020, commonjs, outDir=dist, rootDir=src
 - `npm run typecheck` runs `tsc --noEmit` — must pass before commit
