@@ -31,6 +31,12 @@
   - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
 ---
 
+## 2026-03-11 - US-004
+- Waiting room already in ui.js; fixed bug: handleRoomState wasn't calling hideCountdown() when room_state=waiting arrived during countdown
+- Fix: added hideCountdown() call in handleRoomState when payload.state === 'waiting'
+- Files changed: public/js/main.js (hideCountdown call added)
+---
+
 ## 2026-03-11 - US-003
 - Lobby screen already implemented in ui.js showLobby(); verified in browser via playwright
 - Browser screenshot confirms: ARENA SHOT title, 8 color buttons, name input, ENTRAR disabled, red conn indicator, [SOM OFF] button, reconnect overlay

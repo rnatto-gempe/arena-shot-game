@@ -192,6 +192,7 @@ function handleRoomState(payload) {
   if (state === 'waiting' || state === 'victory') {
     if (payload.state === 'waiting') {
       clearCountdown();
+      hideCountdown();
       if (state === 'victory') {
         setState('waiting');
         showWaiting(payload.players, countReady(payload.players), playerCount);
