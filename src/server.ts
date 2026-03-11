@@ -1,0 +1,63 @@
+import * as http from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
+import { WebSocketServer, WebSocket } from 'ws';
+
+const PORT = parseInt(process.env.PORT ?? '3000', 10);
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+};
+
+const server = http.createServer((req, res) => {
+  const urlPath = req.url === '/' ? '/index.html' : (req.url ?? '/index.html');
+  const filePath = path.join(PUBLIC_DIR, urlPath);
+  const ext = path.extname(filePath);
+  const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(data);
+  });
+});
+
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', (ws: WebSocket) => {
+  ws.on('message', (raw) => {
+    try {
+      const message = JSON.parse(raw.toString()) as { type: string; payload?: unknown };
+      handleMessage(ws, message);
+    } catch {
+      // ignore malformed messages
+    }
+  });
+
+  ws.on('close', () => {
+    // handled per-feature in future stories
+  });
+});
+
+function handleMessage(ws: WebSocket, message: { type: string; payload?: unknown }): void {
+  // Message routing — expanded in future stories
+  void ws;
+  void message;
+}
+
+server.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+
+export { server, wss };
