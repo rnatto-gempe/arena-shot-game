@@ -25,6 +25,7 @@ export interface Bullet {
   y: number;
   vx: number;
   vy: number;
+  angle: number;
 }
 
 // Stored last input per player id
@@ -82,6 +83,7 @@ export function shoot(playerId: string, angle: number): void {
     y: player.y,
     vx: Math.cos(angle) * BULLET_SPEED,
     vy: Math.sin(angle) * BULLET_SPEED,
+    angle,
   });
 }
 
@@ -194,7 +196,12 @@ function tick(): void {
       x: p.x,
       y: p.y,
       alive: p.alive,
+      color: p.color,
+      name: p.name,
     })),
-    bullets: bullets.map(b => ({ id: b.id, ownerId: b.ownerId, x: b.x, y: b.y })),
+    bullets: bullets.map(b => {
+      const owner = room.players.find(p => p.id === b.ownerId);
+      return { id: b.id, ownerId: b.ownerId, x: b.x, y: b.y, angle: b.angle, color: owner?.color ?? '#fff' };
+    }),
   });
 }
