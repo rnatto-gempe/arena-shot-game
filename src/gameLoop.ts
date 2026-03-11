@@ -1,4 +1,5 @@
 import { room } from './room';
+import { recordTickDuration } from './metrics';
 
 const TICK_MS = 50; // 20 ticks/s
 const PLAYER_SPEED = 200; // px/s
@@ -85,6 +86,8 @@ export function shoot(playerId: string, angle: number): void {
 }
 
 function tick(): void {
+  const tickStart = Date.now();
+
   if (room.state !== 'playing') {
     stopGameLoop();
     return;
@@ -171,6 +174,8 @@ function tick(): void {
       }
     }
   }
+
+  recordTickDuration(Date.now() - tickStart);
 
   // Round-end check
   const alivePlayers = room.players.filter(p => p.alive);

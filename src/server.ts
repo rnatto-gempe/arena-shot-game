@@ -4,6 +4,7 @@ import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { room } from './room';
 import { setPlayerInput, InputState, shoot } from './gameLoop';
+import { buildMetricsSnapshot } from './metrics';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -19,6 +20,16 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 const server = http.createServer((req, res) => {
+  // REST API routes
+  if (req.method === 'GET' && req.url === '/api/metrics') {
+    const snapshot = buildMetricsSnapshot();
+    const body = JSON.stringify(snapshot);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+    res.end(body);
+    return;
+  }
+
+  // Static file serving
   const urlPath = req.url === '/' ? '/index.html' : (req.url ?? '/index.html');
   const filePath = path.join(PUBLIC_DIR, urlPath);
   const ext = path.extname(filePath);
