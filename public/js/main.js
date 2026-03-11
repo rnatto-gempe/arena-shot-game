@@ -124,6 +124,7 @@ function onMessage(e) {
  * @param {object} payload
  */
 function send(type, payload = {}) {
+  if (type === 'shoot') playShoot();
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type, payload }));
   }

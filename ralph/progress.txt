@@ -31,6 +31,11 @@
   - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
 ---
 
+## 2026-03-11 - US-006
+- input.js already fully implemented; wired playShoot() call in main.js send() function when type='shoot'
+- Files changed: public/js/main.js (playShoot call)
+---
+
 ## 2026-03-11 - US-005
 - Added proper tick-based linear interpolation to game.js: tracks lastTickTime/tickInterval (EWMA), computeAlpha() returns elapsed/tickInterval clamped to 1
 - Fixed name position: drawn 6px above circle top (y - 15 - 6)
