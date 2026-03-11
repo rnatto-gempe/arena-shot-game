@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arena Shot — Mission Control</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="header">
+    <h1>Arena Shot — Mission Control</h1>
+    <div class="connection-bar">
+      <input type="text" id="ws-url" value="ws://localhost:3000" placeholder="ws://localhost:3000">
+      <button id="btn-connect">Conectar</button>
+      <span id="connection-status" class="status disconnected">
+        <span class="status-dot"></span>
+        <span class="status-text">Desconectado</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="dashboard-grid">
+    <section class="card" id="server-panel">
+      <h2>Servidor</h2>
+      <div class="metrics-grid">
+        <div class="metric">
+          <span class="metric-label">Uptime</span>
+          <span class="metric-value" id="server-uptime">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Tick Rate</span>
+          <span class="metric-value" id="server-tickrate">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Avg Tick</span>
+          <span class="metric-value" id="server-avg-tick">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Peak Tick</span>
+          <span class="metric-value" id="server-peak-tick">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Memória</span>
+          <span class="metric-value" id="server-memory">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="room-panel">
+      <h2>Sala</h2>
+      <div class="room-header">
+        <span class="badge" id="room-state">waiting</span>
+        <span class="room-round">Round <span id="room-round-number">—</span></span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <span class="metric-label">Conectados</span>
+          <span class="metric-value" id="room-connected">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Vivos</span>
+          <span class="metric-value" id="room-alive">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Mortos</span>
+          <span class="metric-value" id="room-dead">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Bullets</span>
+          <span class="metric-value" id="room-bullets">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Kills (round)</span>
+          <span class="metric-value" id="room-kills-round">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Kills (total)</span>
+          <span class="metric-value" id="room-kills-total">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Rounds</span>
+          <span class="metric-value" id="room-rounds-total">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card card-full" id="players-panel">
+      <h2>Jogadores</h2>
+      <table class="players-table">
+        <thead>
+          <tr>
+            <th>Cor</th>
+            <th>Nome</th>
+            <th>Status</th>
+            <th>Kills (round)</th>
+            <th>Kills (total)</th>
+            <th>Rounds Won</th>
+            <th>Latência</th>
+          </tr>
+        </thead>
+        <tbody id="players-tbody">
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card" id="events-panel">
+      <h2>Eventos</h2>
+      <div class="event-feed" id="event-feed">
+      </div>
+    </section>
+
+    <section class="card" id="history-panel">
+      <h2>Histórico de Rounds</h2>
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Round</th>
+            <th>Vencedor</th>
+            <th>Jogadores</th>
+            <th>Duração</th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody">
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
