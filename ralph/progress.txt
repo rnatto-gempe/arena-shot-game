@@ -10,6 +10,19 @@
 - All WS messages use `{ type, payload }` JSON format with try/catch parsing
 - Entry point: `src/server.ts` → compiles to `dist/server.js`
 
+## 2026-03-11 - US-003
+- Added countdown logic to Room: startCountdown(), cancelCountdown(), checkCountdownConditions()
+- markReady(ws) sets player.ready, broadcasts room_state, then checks if all ready & >= 2 players
+- Countdown sends 'countdown' every second (5..1), then calls startRound() stub
+- join() during countdown cancels countdown, returns to 'waiting'
+- leave() during countdown cancels if < 2 players remain
+- Files changed: src/room.ts, src/server.ts ('ready' case added)
+- **Learnings for future iterations:**
+  - startRound() is a protected method stub in Room — override or expand for US-004 spawn logic
+  - countdownTimer uses setInterval; always call cancelCountdown() before state transitions
+  - broadcastRoomState() is a convenience helper used in many handlers
+---
+
 ## 2026-03-11 - US-002
 - Created src/room.ts with Player interface, Room class, singleton `room`
 - Room handles join (max 8, validate name/color, sends welcome/player_joined/room_state), leave (sends player_left)
