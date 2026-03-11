@@ -22,3 +22,11 @@
   - State machine states: lobby | waiting | playing | dead | victory in main.js
   - US-002 through US-010 are largely implemented inline in the base commit; subsequent stories should verify behavior in browser
 ---
+
+## 2026-03-11 - US-002
+- WebSocket reconnection logic already fully implemented in main.js from US-001
+- Files changed: none (already covered by main.js)
+- Verified: ws/wss auto-detect, 2s retry × 10, conn indicator, sessionStorage save/restore, unknown message types ignored
+- **Learnings for future iterations:**
+  - US-002 through US-010 were substantially implemented as part of US-001 base file; future stories may only need browser verification
+---
